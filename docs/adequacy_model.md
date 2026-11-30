@@ -109,7 +109,52 @@ The input is a half-hourly series per technology (`inputs.load_availability`). I
   - Summing per-technology minima instead would give a value at or below this one, combining days that may never have coincided (v6, section 4.1).
 - **Sensitivity, half-hourly:** $K_t = a_t$. This applies to **A1 and A4 only**, because a 2022 half-hour cannot be paired with a 2019 one. Comparing it with the monthly-mean result measures the effect of monthly aggregation.
 
-The ENTSO-E reconstruction itself (v6, section 6) is not built yet. Its cleaning steps depend on the fields of the actual download. The code above is its interface.
+**The reconstruction** (v6, section 6; `python -m src.adequacy.entsoe_availability --year Y`) builds this series from the downloaded files. The rules R1–R5 were approved by the owner on 2026-11-30 (D30). Each step below notes what the 2019 and 2022 sample showed.
+
+1. **Unit list.** The production units and their net capacity $P_u$ for year $Y$ come from the installed capacity per unit (A71). The file for year $Y$ also holds year $Y-1$, so the period starting on 1 January (Paris) is selected. Outage events for units not in the list are ignored and counted in the audit (2022 sample: Cordemais 3 oil, a closed unit).
+   - **R3 (approved for diagnostic runs only):** the file has **no commissioning or decommissioning dates**, so a listed unit counts for the whole year.
+   - The audit lists the units this rule may get wrong, to investigate before any final result: units new in $Y$, units gone since $Y-1$, capacity changes, and units listed at 0 MW. In the 2022 sample, four gas units are new, including Landivisiau, which RTE dates from 2022-03-31. Every output is therefore labelled *diagnostic*.
+2. **Cleaning.** For each event (`mRID`), only the highest `revisionNumber` is kept. If that revision is cancelled (A09) or withdrawn (A13), the event is dropped. The monthly pages overlap, so identical copies are merged; two different copies of the same revision stop the run.
+3. **Availability per production unit, on a 1-minute grid.** Each event gives a step curve $\text{avail}_e(t)$ (curveType A03: a point holds until the next one).
+   - Outages are reported per **generation unit** $g$ (A80) or per production unit (A77), but capacities per **production unit** $u$. A production unit can contain several generation units: DK6 has two gas turbines and two steam turbines.
+   - **R1 (approved):** v6 step 3 applied to $u$ would set all of DK6 to zero when one 167 MW turbine trips. Instead, each generation unit has a shortfall $s_g(t) = \max_{e} \max(0,\ P_g - \text{avail}_e(t))$ over its active events, with $P_g$ the event's nominal power. Then
+     $$a_u(t) = \operatorname{clip}_{[0, P_u]}\Big(\min\big(P_u - \textstyle\sum_g s_g(t),\ \min_{e \in A77(u)} \text{avail}_e(t)\big)\Big).$$
+   - Within one machine, the largest shortfall applies, because overlapping reports describe the same machine. Across machines, shortfalls add up. For a single machine with $P_g = P_u$, this equals v6 step 3.
+   - The audit lists every unit whose nominal powers differ from $P_u$ by more than 1 MW. In the 2019 sample, Emile Huchet 6 is listed at 0 MW but reported at 595 MW. This is **unresolved and not corrected**.
+4. **Half-hourly aggregation.**
+   - **R4 (approved):** units are summed by technology: B14 nuclear, B04 gas, B05 coal, B06 oil. Every other listed production type is left out, and its capacity is reported in the audit (`excluded_production_types_mw`). This includes B20 "other": CYCOFOS TV2, 62 MW, in the 2019 list.
+   - **R5 (approved):** each CSV row carries `ts_utc` and `interval_end_utc`, both written in UTC with a trailing `Z`. It holds the mean over $[\texttt{ts\_utc}, \texttt{interval\_end\_utc})$, a 30-minute interval. The convention of the éCO2mix half-hours themselves has not been checked.
+5. **Units below the list threshold and fossil coverage** (v6 step 5).
+   - The per-unit list covers only part of ENTSO-E's per-type fossil capacity. In the sample, gas is 57–58% covered. Listed coal in 2022 is 2,350 MW against a per-type 1,816 MW. The audit reports this per technology (`unresolved.capacity_coverage`) and corrects nothing.
+   - A top-up $f \times (\text{aggregate capacity} - \sum_{\text{listed}} P_u)$ is added only with `--small-units-capacities` (sourced) and `--small-units-factor` $f$. A negative remainder stops the run. **$f$ is not chosen** and has no default (`ASSUMPTIONS.md`).
+   - Without a top-up, the output is `listed_units_availability_<Y>.csv`, whose fossil columns are named `gaz_listed_units` and so on. `run.py` cannot read it, which keeps diagnostics out of the adequacy results. Only a run with a sourced top-up writes `availability_<Y>.csv` in the `run.py` format.
+6. **Declared modulation (R2, approved).**
+   - Some December 2022 nuclear records state that the outage is for "modulation supply ... depending on economic conditions". v6 step 6 had assumed modulation is absent from the data.
+   - The main series is **reported operational availability**: every reported outage is subtracted, declared modulation included.
+   - `--exclude-declared-modulation` gives the sensitivity without events whose reason text contains "modulation". It is still **not technical availability**: undeclared economic shutdowns (for example short planned shutdowns at Christmas, reason B19) and externally caused limits stay in.
+   - Each audit states its definition and also carries the other variant's coefficients (`other_r2_variant`).
+
+**Comparison with EDF's Kd.**
+- Kd counts only technical unavailability. It is the available energy over installed capacity times 8,760 hours. Load limitations from causes external to the unit, or internal but unrelated to its equipment or operation, are not counted (EDF open data, "Disponibilité du parc nucléaire d'EDF SA", data.gouv.fr).
+- Our `reported_availability_coefficient` is also an energy ratio over the calendar year. The closest variant is the one excluding declared modulation. It should still sit **below** Kd wherever undeclared economic or external limits were reported as outages, and **above** it where deratings below the reporting threshold are missing. A gap between the two is therefore expected; its sign and size are what the comparison shows.
+
+**Coverage.** The audit reports, per outage dataset and Paris month:
+- the pages on disk;
+- whether paging ended with the API's "no data" answer;
+- manifest files missing on disk;
+- the number of events active in each month and technology.
+
+A month that is not confirmed complete, or that has no events, is a coverage question before it is a result.
+
+**Exploratory nuclear validation** (`python -m src.adequacy.nuclear_validation --y2019 FILE --y2022 FILE`) is **kept apart from the adequacy results** until fossil coverage is defensible. It reads only the nuclear column of each reconstruction variant and compares it, half-hour by half-hour, with éCO2mix nuclear generation. Rows whose autumn pass is uncertain are left out. It reports:
+- violations: how often generation exceeds availability, how much energy that is, and the largest excess;
+- the distribution of the margin (availability minus generation);
+- a monthly table;
+- the largest violations;
+- generated over available energy;
+- the reconstruction's definitions and coverage.
+
+It has **no pass/fail threshold**. Thresholds are set after the coverage has been inspected.
 
 The raw ENTSO-E files are downloaded, unchanged, by `python -m src.adequacy.entsoe_download` into the gitignored `data/entsoe/`, with a manifest per dataset and year. It covers load, installed capacity per type and per unit, and outages of generation and production units. The token is read only from `ENTSOE_API_KEY` and never printed or stored. The module docstring has the details.
 
