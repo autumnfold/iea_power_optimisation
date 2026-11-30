@@ -298,7 +298,7 @@ Evidence labels:
   - `src/adequacy/nuclear_validation.py`: the exploratory nuclear validation, separate from `run.py`, with no thresholds;
   - `tests/test_entsoe_availability.py` (41 tests) and `tests/test_nuclear_validation.py` (5 tests), on synthetic data;
   - `docs/adequacy_model.md` section 4.1 and `ASSUMPTIONS.md`;
-  - committed and pushed with owner authorisation (D30 (9)); the commit hash and PR number are recorded in the PR.
+  - committed (`86a90ae`, verified in Git history) and pushed with owner authorisation (D30 (9)); **PR #15** opened on 2026-11-30 (verified by Browser Claude through the GitHub API); not merged. This record was added in a follow-up commit on the same branch.
 - **Reference values for the Kd comparison (read by Browser Claude on 2026-11-30 from EDF open data, "Disponibilité du parc nucléaire d'EDF SA", field `coefficient_de_disponibilite`):** Kd 74.0% in 2019 and 58.1% in 2022. The dataset defines Kd as technical availability only (D30 (2)).
 - **Verified locally (Browser Claude's sandbox, 2026-11-30):**
   - `python3 -m pytest -q --ignore=tests/test_three_generator.py`: 112 passed before D30, then **127 passed** after it (Pyomo is not installable: PyPI is blocked in the sandbox);
@@ -452,7 +452,7 @@ Evidence labels:
 | Installed capacities (lakes, pumped storage, fossil by technology; 2019, 2022), entered in `inputs/capacities.csv` with sources | Owner | **Nov 29** (D27; was Nov 22). **Overdue; status not reported** |
 | ENTSO-E feasibility (≤ 2 sessions: Nov 30, Dec 1–2): download outages and unit lists with PR #13; Browser Claude writes the parser and the reconstruction from the real fields. *Downloads done (reported by owner); reconstruction implemented locally 2026-11-30, PR awaiting owner authorisation.* | Owner (downloads), Browser Claude (code) | **Go/no-go Dec 2** (D28) |
 | ~~Decide the reconstruction rules R1–R5 and authorise the PR~~ | Owner | Done 2026-11-30 (D30) |
-| Review the reconstruction PR; run `entsoe_availability` for 2019 and 2022 (with and without `--exclude-declared-modulation`), then `nuclear_validation` (not `run.py`); share the audit files and the validation report | Owner | Dec 2 (go/no-go) |
+| Review PR #15 (reconstruction and nuclear validation); run `entsoe_availability` for 2019 and 2022 (with and without `--exclude-declared-modulation`), then `nuclear_validation` (not `run.py`); share the audit files and the validation report | Owner | Dec 2 (go/no-go) |
 | Inspect coverage and the nuclear validation, compare with Kd, then set the go/no-go thresholds (D30 (7)) | Both | Dec 2 |
 | 2 of the 4 institutional sources read and recorded, starting with RTE's winter 2022–23 analysis and its December findings (D27) | Owner | Dec 6 (D28; was Nov 22) |
 | Re-evaluate the counterfactuals with the improved inputs (D27) | Both | After the capacities and the ENTSO-E decision |
