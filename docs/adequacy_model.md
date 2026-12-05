@@ -156,6 +156,8 @@ A month that is not confirmed complete, or that has no events, is a coverage que
 
 It has **no pass/fail threshold**. Thresholds are set after the coverage has been inspected.
 
+**How the validation is read (D31, 2026-12-05).** Generation above availability is a physical inconsistency, and its size in December (the month that carries unmet energy) is a provisional diagnostic benchmark, as is the comparison with Kd. Neither proves the reconstruction valid. Availability well above generation, even by several GW at every hour of a month, is **not** a failure: availability can legitimately exceed generation (economic dispatch, fuel management). It is a trigger for investigation, and telling missing outage records apart from undispatched capacity needs per-reactor generation (ENTSO-E A73) or independent outage records.
+
 The raw ENTSO-E files are downloaded, unchanged, by `python -m src.adequacy.entsoe_download` into the gitignored `data/entsoe/`, with a manifest per dataset and year. It covers load, installed capacity per type and per unit, and outages of generation and production units. The token is read only from `ENTSOE_API_KEY` and never printed or stored. The module docstring has the details.
 
 ### 4.2 Generation-based sensitivity cases (fallback)

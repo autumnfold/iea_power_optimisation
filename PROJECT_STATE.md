@@ -1,6 +1,6 @@
 # PROJECT_STATE.md
 
-> Canonical source of truth for project status, decisions, open questions, and change history. Last reconciled: 2026-12-05 (PR #15 merged; owner's first full-data reconstruction runs: 2022 done, 2019 stopped on records without a production type; fix PR pending authorisation).
+> Canonical source of truth for project status, decisions, open questions, and change history. Last reconciled: 2026-12-05 (PR #16 merged; reconstruction and nuclear validation run on the full data; go/no-go and the December 6 freeze decided, D31).
 > Evidence labels matter: distinguish local verification, Git history, reports from Browser Claude, and unresolved claims.
 > **Working protocol:** follow the role-specific instructions in Section 12 before starting work.
 
@@ -124,19 +124,24 @@ A clear, reproducible answer to a concrete, policy-relevant question (electricit
 | D28 | **Exam-proof schedule approved.** Exams are in the week of 14 Dec. Nov 24–Dec 6: headline result (capacities by Nov 29; ENTSO-E feasibility with a go/no-go on Dec 2; two sources read; rerun; preliminary result frozen). Dec 7–18: project paused for revision and exams, with nothing asked of the owner. Dec 19–Jan 10: two-page note and figure. Jan 10–Feb 1: outreach and applications. The cost layer (D21) only if the note is finished by Jan 10. **If anything slips, it is cut, not moved into Dec 7–18.** | Decided by owner, 2026-11-27 |
 | D29 | **Autumn repeated hour: hypothesis withdrawn, ambiguity not resolved.** The hypothesis that the 2019 02:00 row is the first pass is withdrawn for insufficient evidence. Withdrawing it is not a proof that the second-pass placement is physically correct. The published timestamps are retained, the rows stay flagged `dst_pass_uncertain`, the uncertainty stays documented (`docs/adequacy_model.md`, section 2.1; the audit's `pass_note`), and the investigation is closed for now. Partly supersedes D26 (2). | Decided by owner, 2026-11-27 |
 | D30 | **ENTSO-E availability reconstruction: rules and validation.** (1) **R1 approved:** outages are combined per generation unit (largest shortfall within one machine, shortfalls added across machines, production-unit events still cap the unit), rather than treating one turbine outage as a plant outage; tests cover single-turbine equivalence with v6, several turbines, and overlapping reports. (2) **R2 approved:** declared modulation stays in the main series, which measures *reported operational availability*; the exclusion is a sensitivity. Operational and technical availability are kept distinct, especially against EDF's Kd. (3) **R3 approved for diagnostic runs only:** with no commissioning or decommissioning dates in the unit list, a listed unit counts for the whole year; missing dates are flagged, and known exceptions such as Landivisiau are investigated before any final result. (4) **R4 approved:** only nuclear, gas, coal and oil enter; exclusions are documented. (5) **R5 approved:** half-hour interval means with explicit UTC alignment. (6) The Emile Huchet 6, coal-capacity and gas-coverage discrepancies are kept, unresolved, in the audit; nothing is silently corrected and no unsupported gas top-up factor is chosen. (7) **Dec 2 go/no-go:** examine nuclear availability against observed generation, compare the annual coefficient with EDF's Kd under compatible definitions, and inspect data coverage *before* setting numerical thresholds. (8) Exploratory nuclear validation is kept separate from full adequacy results until fossil-capacity coverage is defensible. (9) The PR is authorised for commit, push and opening; it is not merged automatically. | Decided by owner, 2026-11-30 |
+| D31 | **ENTSO-E go/no-go (due Dec 2, decided Dec 5) and the December 6 freeze.** (1) **2022: conditional go for further validation.** The reconstruction appears promising but is not yet fully validated for final adequacy attribution. (2) **2019: go for further investigation; no-go as a validated adequacy input** until the large September–December availability–generation gap is explained. Genuine unused availability is distinguished from overestimated availability: the large minimum gap is compatible with missing outage records but does not prove the reconstruction wrong, and sustained economic dispatch or fuel-management decisions remain possible. (3) **Criteria:** the December generation-above-availability magnitude and the Kd comparison are accepted as **provisional diagnostic benchmarks, not proof of validity**. A monthly minimum availability–generation gap above 1 GW is **not** an automatic physical-consistency failure, because availability can legitimately exceed generation; it triggers further investigation. (4) **December 6 freeze:** neither reconstructed ENTSO-E series enters the main adequacy results. The existing proxy-based sensitivity cases are retained (section 11, 2026-11-26), with their limitations clearly stated (section 11, 2026-12-05). (5) **After the exams (owner's proposed priority):** per-reactor generation (ENTSO-E A73) and independent historical availability and outage records, to distinguish missing restrictions from genuine undispatched capacity. | Decided by owner, 2026-12-05 |
 | D27 | **Priorities after the first real-data run.** (1) Research priorities, in order: verified installed capacities by Nov 29; ENTSO-E availability feasibility and reconstruction; RTE's winter 2022–23 analysis, especially its December findings; re-evaluating the counterfactuals once the improved inputs exist. (2) The Test B output is restricted to the official pre-registered configuration, with the exploratory fallback diagnostic kept separately and clearly labelled (implements D25; PR #11). (3) Any sensitivity to the 2022 balance residual (about 66 MW) is a **hypothetical perturbation, not an established correction**, in a PR of its own. | Decided by owner, 2026-11-26 |
 
 **Open decisions and questions**
 - *Resolved 2026-11-27 (D28):* the exam-proof schedule.
-- **ENTSO-E go/no-go on Dec 2 (part of the approved schedule, D28).** API access was granted on 2026-11-27, so the question is no longer the token but **feasibility**: can availability be rebuilt credibly from the outage records within two sessions (Nov 30 and Dec 1–2)? If not, the result is reported with the generation-based sensitivity cases only, and official Test B stays unevaluated.
-  - *Status 2026-11-30:* the reconstruction runs on the owner's sample (January 2019, December 2022); rules decided (D30); PR authorised (section 11). Still needed before the decision, per D30 (7): the owner's run on the full downloads; the exploratory nuclear validation (`src.adequacy.nuclear_validation`, not `run.py`); the Kd comparison under compatible definitions; an inspection of coverage; then numerical thresholds.
+- *Resolved 2026-12-05 (D31):* the ENTSO-E go/no-go (due Dec 2): 2022 conditional go for further validation; 2019 go for investigation, no-go as a validated adequacy input; neither series enters the December 6 freeze.
 - *Resolved 2026-11-30 (D30):* the reconstruction rules R1–R5 proposed by Browser Claude the same day (R1, R2, R4, R5 approved; R3 approved for diagnostic runs only).
 - **Open after D30 (ENTSO-E reconstruction):**
   - **Emile Huchet 6 (coal):** listed at **0 MW for 2019** in ENTSO-E's per-unit list, but reported with a nominal power of 595 MW in its January 2019 outage records. Unresolved; part of the owner's capacity task;
   - **coal 2022:** listed units 2,350 MW against ENTSO-E's per-type 1,816 MW, so v6 step 5's remainder is negative and the code refuses it. Unresolved;
   - **gas coverage:** listed units cover about 57–58% of ENTSO-E's per-type gas capacity in both years. The small-unit availability factor is not chosen, and no top-up is applied until it is sourced (D30 (6));
   - **R3 exceptions to investigate before final results:** units new in the 2022 list (sample: Landivisiau, CPCU Cogevitry, CPCU Saint-Ouen, SPEM pointe) and any others the full-data audits flag;
-  - **Dec 2 thresholds:** to be set after the coverage and the nuclear validation have been inspected (D30 (7)).
+  - *resolved 2026-12-05 (D31 (3)):* the Dec 2 thresholds. Provisional diagnostic benchmarks, not proof of validity; a large minimum gap triggers investigation, not failure.
+- **Open after D31:**
+  - **the September–December 2019 gap:** a floor of 5–12 GW of reconstructed nuclear availability unused at all hours (section 11). Missing or understated outage records, or sustained economic dispatch and fuel management? To be tested after the exams with per-reactor generation (ENTSO-E A73) and independent historical availability records (D31 (5));
+  - **what would make the 2022 reconstruction final** (D31 (1)): not yet defined; to decide once the per-reactor comparison exists;
+  - **the freeze and late capacities:** if the sourced capacities are completed on Dec 6, are the frozen cases rerun with them? *Proposed (Browser Claude, 2026-12-05):* no. The freeze keeps the 2026-11-26 numbers, and the sourced capacities enter the first post-exam rerun, so the frozen result is not changed by a same-day rerun before the pause. Owner to decide;
+  - **where the per-reactor work sits in the schedule:** Dec 19–Jan 10 is reserved for the note and figure (D28). Owner to decide whether the A73 check comes before the note, inside it as a stated limitation, or after it.
 - *Resolved 2026-11-07 (D25):* the Test B configuration. The *Proposed* recommendation that a fallback case serve as Test B was rejected.
 - *Choices proposed by Browser Claude on 2026-11-07 within the approved plan:*
   - *approved (D25):* LPs solved with `scipy.optimize.linprog(method="highs")` rather than Pyomo; this adds a `scipy` pin;
@@ -147,7 +152,7 @@ A clear, reproducible answer to a concrete, policy-relevant question (electricit
     - lowest-daily-mean and half-hourly aggregation applied only to reconstructed availability;
     - gross imports not reported;
     - the research figure deferred to a follow-up PR, after the first real-data results are reviewed.
-- Availability source: ENTSO-E reconstruction or the fallback sensitivity cases (after the time-boxed attempt; token pending since 2026-11-26).
+- *Resolved for the preliminary result (D31 (4)):* the availability source is the fallback (generation-based) sensitivity cases. The ENTSO-E reconstruction remains under investigation (D31 (1), (2)).
 - *Resolved 2026-11-06 (D24):* the adequacy implementation plan; lake capacity (installed value when sourced, otherwise the observed-output proxy, labelled a lower bound).
 - *Proposed (Browser Claude, 2026-11-06), owner to decide:*
   - broaden internship targets beyond the IEA (for example EDF Lab Paris-Saclay, RTE R&D, Paris-Saclay or CentraleSupélec labs, analysis organisations such as Ember);
@@ -177,6 +182,8 @@ Repository: `https://github.com/autumnfold/iea_power_optimisation`. GitHub usern
 | *Conditional* | Secondary objective (cost layer), **only if** the note is finished by Jan 10 | D21, D28 |
 
 **Rule (D28):** if anything slips, it is cut, not moved into Dec 7–18.
+
+*Status on 2026-12-05:* the ENTSO-E go/no-go was decided on Dec 5, three days late (D31). The preliminary result is frozen on Dec 6 with the existing proxy-based cases (D31 (4)). At 19:16 on Dec 5, the sourced capacities were unfinished and the RTE reading was not confirmed (reported by owner); under D28, whatever is not done on Dec 6 is cut from the preliminary result, not moved into Dec 7–18.
 
 *Status on 2026-11-26:* of the Nov 7–22 deliverables, the pipeline PR is done and has been run on the real data (Nov 26). The installed capacities, the ENTSO-E attempt and the reading are overdue. The schedule was revised and approved on 2026-11-27 (D28).
 
@@ -235,9 +242,9 @@ Four institutional sources; links and reading method in `docs/literature.md`:
   - *reported by a third-party project, unconfirmed:* ODRÉ's national half-hours may sit 7–20 minutes late. This is irrelevant at monthly resolution, and no action is taken;
   - the ~2.5 TWh consumption gap and the trade gap against RTE (hypotheses only);
   - availability data: ENTSO-E RESTful API access granted on 2026-11-27 (reported by owner, Transparency Platform email). Token tested by the owner with two downloads of actual total load (valid documents). Outage fields examined on the owner's sample (January 2019 and December 2022 outage files, both unit lists; 2026-11-30, section 11); thresholds still taken from v6, licence not yet examined. The per-unit list is not strictly "100 MW or more" (85 MW oil units appear). Economic modulation **does** appear in some outage records, contrary to v6 section 6 step 6 (kept in the main series as *reported operational availability*, D30 (2)). The half-hour labelling convention of éCO2mix has not been checked against the reconstruction's $[t, t + 30\ \text{min})$ (R5). **ENTSO-E and éCO2mix define French load differently** (0.7–3.8 GW apart at night), so cross-source checks may fail for definitional reasons;
-  - installed capacities: not yet sourced. `inputs/capacities.csv` on `main` at `a6c2f11` is still an empty template (verified by Browser Claude, 2026-11-30). **Due Nov 29 (D27); overdue, and no status reported by the owner.** The ENTSO-E sample raised two capacity questions (section 5, Proposed rules);
+  - installed capacities: not yet sourced. `inputs/capacities.csv` on `main` at `ef93913` is still an empty template (verified by Browser Claude, 2026-12-05). **Due Nov 29 (D27); unfinished as of 2026-12-05 (reported by owner), who committed to Dec 6.** The ENTSO-E sample raised two capacity questions (section 5, Proposed rules);
   - curtailment assumed negligible (not verified).
-- **Literature:** RTE's winter 2022–23 analyses located by search on 2026-11-06; their contents have not been read.
+- **Literature:** RTE's winter 2022–23 analyses located by search on 2026-11-06; their contents have not been read. Reading not confirmed as of 2026-12-05 (reported by owner; due Dec 6).
 - **IEA applications:** re-check current official eligibility guidance and the education-level requirement for each posting; ask Paris-Saclay about the *convention de stage* process.
 - **GitHub CI:** before 2026-11-06, GitHub Actions status was reported by the owner only. Browser Claude now reads it through the GitHub API (PR #8: section 11). PR #9's CI result (pipeline) is recorded in section 11.
 - **KKT write-up:** v3 exists as PDFs shared in chat (Oct 6); it is not in the repository. Small fixes for the appendix (Jan): "mathematically necessary" → conditional uniqueness; convexity-proof feasibility clause; $(\lambda, -\bar\mu)$ sign convention; slope vs shadow price.
@@ -246,15 +253,16 @@ Four institutional sources; links and reading method in `docs/literature.md`:
 - **Adequacy pipeline (implemented on `feat/adequacy-pipeline`, 2026-11-07):**
   - run on the real éCO2mix files by the owner on 2026-11-26, after PR #10 (section 11). Browser Claude still cannot reach the data sites;
   - `tests/test_three_generator.py` (Pyomo) could not be run in Browser Claude's sandbox (PyPI blocked). It passed in CI on `c89328b`, where the new pins also installed and the pinned Ruff 0.1.6 passed (section 11);
-  - the ENTSO-E reconstruction (v6, section 6) and the exploratory nuclear validation are on `feat/entsoe-availability` (2026-11-30; PR authorised by the owner, D30 (9)). They have run only on the owner's two-month sample in Browser Claude's sandbox; not on the full downloads, and not against éCO2mix generation. All outputs are diagnostic (R3);
-  - the Kd comparison: our coefficient measures *reported* availability (operational, or excluding declared modulation), not technical availability, so a gap with EDF's Kd is expected; its direction is argued in `docs/adequacy_model.md` section 4.1 but not yet observed;
+  - the ENTSO-E reconstruction and the exploratory nuclear validation are merged (PR #15, #16) and were run by the owner on the full 2019 and 2022 data on 2026-12-05 (section 11). Not validated for adequacy use (D31): the September–December 2019 gap is unexplained; the R3 exceptions (units without commissioning dates, such as Landivisiau) are not yet investigated; fossil coverage is not defensible;
+  - the Kd comparison: our coefficient measures *reported* availability, not technical availability. Observed on 2026-12-05: 2019 **above** Kd (76.5% and 76.8% against 74.0%), 2022 **below** (54.4% and 54.8% against 58.1%). Why the sign changes is not established; the September–December 2019 floor is one candidate (section 11). A provisional benchmark only (D31 (3));
+  - the half-hour convention (R5): the owner's shift test (2026-12-05) shows that alignment is not the main cause of the generation-above-availability excesses. Shifting availability by +30 min trims edge effects (2022: half-hours above 500 MW from 17 to 8). The éCO2mix labelling convention itself is still unchecked;
   - installed capacities are not sourced, so the lake and pumped-storage power limits use the observed-output proxy, and the installed-fossil cases do not run.
 - **Clock-change policy (D26), implemented locally on `fix/dst-loading`, 2026-11-07:**
   - *resolved:* merged as PR #10 (`a911009`). On the real files, the stricter loader accepted both years (quarter-hour rows empty; every regular label agrees with its timestamp), as reported by owner from the comparison run (2026-11-07) and the full run (2026-11-26);
   - *resolved:* before-and-after comparison run on real data by the owner on 2026-11-07 (section 11);
   - *in review:* restricting the `test_b` output (D25, D27) is PR #11.
 - **Adequacy results:** the first brackets (check 1) used pessimistic fossil capacity and a fixed or unconstrained hydro treatment; they are exploratory, not results.
-- **First real-data results (2026-11-26) are preliminary,** not headline results (section 11):
+- **First real-data results (2026-11-26) are preliminary,** not headline results; they are the frozen preliminary result from 2026-12-06 (D31 (4); section 11):
   - availability is a generation-based stand-in (two sensitivity cases), not reconstructed availability;
   - the hydro power limits are observed-output proxies (lower bounds);
   - the installed-fossil cases do not run yet;
@@ -284,6 +292,42 @@ Evidence labels:
 - **Reported by owner:** stated by the owner in chat.
 - **Unverified:** evidence is not currently available.
 
+**Nuclear validation, go/no-go and the December 6 freeze, 2026-12-05**
+- **Verified by Browser Claude (GitHub API and Git history):**
+  - PR #16 (`fix/entsoe-optional-psrtype`, head `167ab62`) opened on 2026-12-05 with owner authorisation; CI on `167ab62` (push and pull request): success;
+  - PR #16 merged on 2026-12-05 (`ef93913`); CI on `ef93913` (push): success.
+- **Reported by owner (terminal output and files attached in chat, 2026-12-05; not committed):**
+  - the 2019 reconstruction, both variants, ran to the end, with no download-coverage warning. Every month of both years is confirmed complete in the validation report;
+  - the nuclear validation compared 17,516 half-hours per year (2 left out as `dst_pass_uncertain`; none without availability):
+
+    | Year | Coefficient, operational | Coefficient, excluding declared modulation | EDF Kd | Half-hours with generation above availability | Excess energy | Largest excess |
+    |---|---|---|---|---|---|---|
+    | 2019 | 76.5% | 76.8% | 74.0% | 795 (773 excluding declared modulation) | 254.3 GWh | 2,387 MW |
+    | 2022 | 54.4% | 54.8% | 58.1% | 798 | 74.6 GWh | 920 MW |
+
+  - by month: in 2019, excesses only from February to May (April: 398 half-hours, 139.6 GWh) and none from June to December; in 2022, January (649 half-hours, 65.2 GWh) and December (93 half-hours, 5.7 GWh, at most 550 MW);
+  - shift test (availability moved by −60 to +60 min): 2019 stays at 793–806 half-hours and 252–266 GWh; 2022 at 789–860 half-hours and 71–96 GWh. Alignment is not the main cause;
+  - minimum monthly gap (availability minus generation): 2019 October 5.5 GW, November 9.1 GW, December 5.0 GW; 2022 November 0.7 GW, December −0.55 GW;
+  - daily diagnostic, September–December 2019: the minimum gap builds from about 2 GW (early September) to 11–12 GW (late October). It stays near 10.5 GW at every hour, weekends included, in mid-November (November 12–20: daily minimum 10.4–11.0 GW, daily mean 10.6–11.3 GW). It declines to 5.0 GW by December 31. It does not jump when the strikes start on December 5 (8.4 then 7.9 GW). Availability falls by about 2.4 GW between November 10 and 12 (Cruas earthquake of November 11) while the gap barely moves.
+- **Analysis by Browser Claude** (arithmetic on the owner's outputs; interpretations, not established):
+  - the Kd gaps in energy: 2019 about +13.7 TWh (+15.5 TWh excluding declared modulation); 2022 about −17.6 TWh (excluding declared modulation) to −20.0 TWh (listed nuclear capacity 63.13 GW and 61.37 GW, times 8,760 h). The excess energies (0.25 and 0.07 TWh) are under 2% of either;
+  - the October–December 2019 monthly minimum gaps, times their hours, add up to about 14.3 TWh, close to the 2019 Kd gap. Suggestive, not proof;
+  - December mean nuclear availability from 2019 to 2022: 53.4 → 39.1 GW in the reconstruction (−14.3 GW), 44.3 → 37.5 GW in mean generation (−6.8 GW). Generation is 83% of reconstructed availability in December 2019 and 96% in December 2022, so a generation-based proxy is biased differently in the two years;
+  - the daily pattern argues against the December strikes and ordinary load-following as the main cause, and the records do follow the Cruas outage. The floor builds gradually rather than in reactor-sized steps. Remaining explanations: missing or understated outage records spread over several reactors, or sustained economic dispatch or fuel management (D31 (2));
+  - context (web sources read by Browser Claude): EDF's press release on the 2019 output outlook (Cruas inspections after the November 11 earthquake, restart planned for the first half of December); a press report of strike load reductions on December 17, 2019 (5,600–6,000 MW), which operators carry out only when the grid has margin.
+- **Decisions:** D31 (section 5).
+- **December 6 freeze (D31 (4)):**
+  - **frozen preliminary result:** the four generation-based cases of "First real-data results, 2026-11-26" (run on `a911009`), unchanged; no ENTSO-E series;
+  - **limitations stated with it:**
+    - availability is a generation-based stand-in (monthly-mean or monthly-maximum nuclear output; fossil as the sum of observed maxima), not reconstructed availability, and the reconstruction suggests the stand-in's bias differs between 2019 and 2022;
+    - the magnitude is not robust: the 2019→2022 change ranges from 0.10 to 2.31 TWh;
+    - the lake and pumped-storage power limits are observed-output proxies (lower bounds), and the installed-fossil cases are not run;
+    - official Test B is not evaluated (D25);
+    - the 2022 balance residual (−66 MW mean) is unexplained;
+    - which pass the autumn repeated hour measures is unresolved (D29), with no effect at monthly resolution;
+    - the comparison with imports does not show how much import was necessary;
+  - **status at the time of writing (2026-12-05, reported by owner):** sourced capacities unfinished; RTE reading not confirmed. What is not done on Dec 6 is cut from the preliminary result (D28).
+
 **Reconstruction on the full downloads, 2026-12-05**
 - **Verified by Browser Claude (GitHub API and Git history):** PR #15 merged on 2026-12-05 (`9f98bfa`); CI on `9f98bfa` (push): success. CI on the PR head `7f5d540` (push and pull request): success.
 - **Reported by owner (terminal output pasted in chat, 2026-12-05):**
@@ -291,7 +335,7 @@ Evidence labels:
   - 2019, both variants, stopped: `missing field 'production_RegisteredResource.pSRType.psrType' in <TimeSeries>`. The January 2019 sample had no such record; the owner's read-only check found **8 TimeSeries**, all active (April 2, June 2, September 3, December 1, generation-unit outages), each missing the unit name, production type and nominal power. The two shown belong to production unit `17W100P100P0335E` (generation unit `17W100P100P0336C`): SPEM pointe, a 45 MW gas unit **absent from the 2019 unit list** and new in the 2022 one (Browser Claude, from the sample's unit lists). The owner's second check (2026-12-05) shows all 8 are copies of **5 events of SPEM pointe** (April 15–25, June 3–5, September 8–13, September 23–24, December 17), none of them for a unit in the 2019 list; with the fix they are ignored and reported under step 1.
 - **Fix implemented (Browser Claude, branch `fix/entsoe-optional-psrtype` from `9f98bfa`, separate worktree):** the production type and unit name are optional, because the technology comes from the unit list anyway (v6 section 6 step 1); incomplete records are counted in the audit (`incomplete_records`); a listed generation unit without a nominal power stops the run, naming the event and unit (no default for $P_g$ is safe); an unreadable document stops the run with its file and document named. 4 new tests.
 - **Verified locally (Browser Claude's sandbox, 2026-12-05):** `python3 -m pytest -q --ignore=tests/test_three_generator.py`: 131 passed; `ruff check --select E4,E7,E9,F .`: passed; the sample's nuclear monthly means are unchanged (January 2019 58,441 MW; December 2022 39,102 MW).
-- **Not yet run:** the nuclear validation (2022 can run now, with `data/eco2mix_2022.csv`); 2019 after the fix.
+- *Since run (see above):* the nuclear validation for both years, and 2019 after the fix (PR #16).
 - **Owner answers, 2026-12-05:** fix PR authorised (commit, push, open; no merge); sourced capacities by Dec 6; RTE's winter 2022–23 analysis read by Dec 6.
 
 **ENTSO-E downloads and availability reconstruction, 2026-11-30**
@@ -459,20 +503,23 @@ Evidence labels:
 | 2022 balance-residual sensitivity, as a hypothetical perturbation, in its own PR (D27) | Browser Claude | When the owner authorises it |
 | ~~Approve or amend the exam-proof schedule~~ | Owner | Done 2026-11-27 (D28) |
 | ~~Review PR #13 (ENTSO-E raw download script) and merge it~~ | Owner | Done 2026-11-30 (`25677da`) |
-| Installed capacities (lakes, pumped storage, fossil by technology; 2019, 2022), entered in `inputs/capacities.csv` with sources | Owner | **Nov 29** (D27; was Nov 22). **Overdue; status not reported**. *Owner committed on 2026-12-05 to deliver them sourced by Dec 6, for the freeze* |
-| ENTSO-E feasibility (≤ 2 sessions: Nov 30, Dec 1–2): download outages and unit lists with PR #13; Browser Claude writes the parser and the reconstruction from the real fields. *Downloads done (reported by owner); reconstruction implemented locally 2026-11-30, PR awaiting owner authorisation.* | Owner (downloads), Browser Claude (code) | **Go/no-go Dec 2** (D28) |
+| Installed capacities (lakes, pumped storage, fossil by technology; 2019, 2022), entered in `inputs/capacities.csv` with sources | Owner | **Nov 29** (D27; was Nov 22). **Overdue; status not reported**. *Owner committed on 2026-12-05 to deliver them sourced by Dec 6, for the freeze* *Unfinished as of 2026-12-05 (reported by owner).* |
+| ~~ENTSO-E feasibility (≤ 2 sessions): downloads, parser and reconstruction~~ | Owner (downloads), Browser Claude (code) | Done: downloads reported by owner; reconstruction merged (PR #15, #16); go/no-go decided 2026-12-05, three days late (D31) |
 | ~~Decide the reconstruction rules R1–R5 and authorise the PR~~ | Owner | Done 2026-11-30 (D30) |
-| ~~Review PR #15~~ (merged 2026-12-05). Run `entsoe_availability` for 2019 and 2022 (with and without `--exclude-declared-modulation`), then `nuclear_validation` (not `run.py`); share the audit files and the validation report. *2022 done (reported by owner, 2026-12-05); 2019 blocked until the psrType fix is merged.* | Owner | Dec 2 (go/no-go); **slipped** |
-| Inspect coverage and the nuclear validation, compare with Kd, then set the go/no-go thresholds (D30 (7)) | Both | Dec 2 |
-| 2 of the 4 institutional sources read and recorded, starting with RTE's winter 2022–23 analysis and its December findings (D27) | Owner | Dec 6 (D28; was Nov 22). *Owner, 2026-12-05: RTE's analysis not yet read; will read by Dec 6* |
+| ~~Review PR #15 and #16; run the reconstruction and the nuclear validation on the full data~~ | Owner | Done 2026-12-05 (merged `9f98bfa`, `ef93913`; runs reported by owner) |
+| ~~Inspect coverage and the nuclear validation, compare with Kd, then set the go/no-go criteria~~ | Both | Done 2026-12-05 (D31 (3): provisional benchmarks) |
+| 2 of the 4 institutional sources read and recorded, starting with RTE's winter 2022–23 analysis and its December findings (D27) | Owner | Dec 6 (D28; was Nov 22). *Owner, 2026-12-05: RTE's analysis not yet read; will read by Dec 6* *Not confirmed as of 2026-12-05 19:16 (reported by owner).* |
 | Re-evaluate the counterfactuals with the improved inputs (D27) | Both | After the capacities and the ENTSO-E decision |
-| Headline adequacy result, figure (follow-up PR, after the first results are reviewed), Test B, physical-consistency report | Both | Dec 6 |
+| ~~Freeze the preliminary result~~ | Owner | Decided 2026-12-05 (D31 (4)); takes effect Dec 6: the 2026-11-26 proxy-based cases, with stated limitations |
+| Research figure (follow-up PR) | Browser Claude drafts, owner reviews | Dec 19–Jan 10 (D28) |
+| Per-reactor generation (ENTSO-E A73): extend the downloader and compare each reactor's output with its declared outages, September–December 2019 first (D31 (5)) | Browser Claude (code), owner (runs) | After the exams; position relative to the note: owner to decide |
+| Independent historical nuclear availability and outage records for 2019, to set against the reconstruction (D31 (5)) | Owner | After the exams |
 | Two-page research note | Owner (Browser Claude reviews) | Jan 10 |
 | ~~November exam dates~~ | Owner | Done 2026-11-24 (week of 14 Dec) |
 
 *Superseded on 2026-11-06:* the Nov 7 data-check deliverable (done through check 1), the Nov 15 five-source literature target (replaced by D22), and the cost-model milestones of D12 (moved to the secondary objective, D21).
 
-**Current blockers:** the preliminary results span a factor of about 20 in magnitude. Narrowing them needs the installed capacities (due Nov 29) and the ENTSO-E feasibility work (go/no-go Dec 2, D28).
+**Current blockers:** the preliminary results span a factor of about 20 in magnitude. The reconstruction cannot narrow the 2019 side until the September–December 2019 gap is explained (D31); the installed capacities are unfinished.
 
 ## 12. Session protocol and roles
 
@@ -521,4 +568,5 @@ Evidence labels:
 - 2026-11-26 (Browser Claude, owner-authorised): **first real-data results recorded.** PR #10 merge (`a911009`) and its CI; the owner's clock-change comparison (2026-11-07) and full pipeline run (2026-11-26); Browser Claude's consistency checks of the outputs; preliminary scenario and Shapley results (December concentration, large interaction, magnitude not robust); outstanding limitations in section 10 (availability stand-ins, hydro proxies, open 2022 residual, peak-metric coincidence). Added D27 (priorities; Test B reporting; residual as a hypothetical perturbation in its own PR). Section 5 gains the exam-proof schedule and the Dec 2 ENTSO-E go/no-go, both Proposed. Exam dates resolved. Deliverables updated (capacities due Nov 29; PR #11 opened). No code changes in this commit.
 - 2026-11-27 (Browser Claude, owner-authorised): **schedule approved (D28); autumn-pass hypothesis withdrawn (D29).** Recorded the PR #11 and #12 merges, ENTSO-E API access and the owner's two autumn-night load downloads. Recorded the D29 reasoning: RTE's 2019 ENTSO-E data lack 00:00–01:00 UTC, consistent with the published timestamps; this is not a proof; the timestamps are kept and the question closed. Section 6 rebuilt to D28. ENTSO-E go/no-go reframed as feasibility. PR #13 recorded. Same commit: `src/adequacy/data.py` replaces the audit's `hypothesis` field with `pass_note`, recording the withdrawal and the remaining uncertainty for 2019 02:00 (no data change). `tests/test_adequacy_dst.py` and `docs/adequacy_model.md` section 2.1 were updated accordingly.
 - 2026-11-30 (Browser Claude, owner-authorised for the PR, D30): **ENTSO-E feasibility work.** Recorded the PR #13 and #14 merges (`25677da`, `a6c2f11`) and the CI success on `a6c2f11`, the owner's downloads and sample, and what the sample shows (overlapping pages, cancelled revisions, the production-unit join, partial fossil coverage, the coal capacity conflict, declared modulation). Added the reconstruction (`src/adequacy/entsoe_availability.py`), its tests, `docs/adequacy_model.md` section 4.1 and two `ASSUMPTIONS.md` rows plus two settings. Proposed rules R1–R5, then the owner's decision D30 the same evening: R1–R5 decided, discrepancies kept in the audit, nuclear validation kept apart from adequacy (`src/adequacy/nuclear_validation.py`, tests), run.py-format output only with a sourced top-up, Kd reference values recorded. Open items listed in section 5. Installed capacities marked overdue.
-- 2026-12-05 (Browser Claude; working tree of `fix/entsoe-optional-psrtype`, not committed): recorded the PR #15 merge (`9f98bfa`) and CI results, the owner's 2022 reconstruction coefficients (0.544 and 0.548 against Kd 58.1%) and the 2019 failure (8 incomplete records, all 5 events of SPEM pointe, a unit not in the 2019 list); added the fix for incomplete records, with tests. The Dec 2 go/no-go row is marked slipped.
+- 2026-12-05 (Browser Claude, owner-authorised; PR #16, merged as `ef93913`): recorded the PR #15 merge (`9f98bfa`) and CI results, the owner's 2022 reconstruction coefficients (0.544 and 0.548 against Kd 58.1%) and the 2019 failure (8 incomplete records, all 5 events of SPEM pointe, a unit not in the 2019 list); added the fix for incomplete records, with tests. The Dec 2 go/no-go row is marked slipped.
+- 2026-12-05 (Browser Claude, owner-authorised documentation-only PR, not merged at the time of writing): **go/no-go and the December 6 freeze (D31).** Recorded the PR #16 merge (`ef93913`) and its CI results; the owner's full-data reconstruction and nuclear-validation results (coefficients against Kd, excesses by month, the shift test, the September–December 2019 daily diagnostic) and Browser Claude's analysis of them; decision D31; the frozen preliminary result and its limitations; open questions (the 2019 gap, the 2022 conditions for a final go, late capacities and the freeze, scheduling of the per-reactor check). Capacities and the RTE reading recorded as unfinished as of Dec 5.
