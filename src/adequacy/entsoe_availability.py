@@ -284,9 +284,9 @@ class OutageRecord:
     doc_type: str  # A80 generation unit, A77 production unit
     status: str | None
     business_type: str  # A53 planned, A54 forced
-    psr: str
+    psr: str | None  # None if the record gives no production type: the unit list decides
     production_unit_id: str
-    production_unit_name: str
+    production_unit_name: str | None  # absent in some 2019 records
     generation_unit_id: str | None  # None for A77 records
     generation_unit_name: str | None
     nominal_mw: float | None
@@ -359,9 +359,12 @@ def parse_outage_document(xml_bytes: bytes) -> list[OutageRecord]:
             doc_type=doc_type,
             status=_text(root, "docStatus/value", required=False),
             business_type=_text(series, "businessType"),
-            psr=_text(series, f"{prefix}.pSRType.psrType"),
+            # Optional: eight 2019 records (SPEM pointe, a unit not in the 2019 list) give
+            # neither type, name nor nominal power. The technology comes from the unit list
+            # anyway (step 1); when present, the type is only checked against the list.
+            psr=_text(series, f"{prefix}.pSRType.psrType", required=False),
             production_unit_id=_text(series, f"{prefix}.mRID"),
-            production_unit_name=_text(series, f"{prefix}.name"),
+            production_unit_name=_text(series, f"{prefix}.name", required=False),
             generation_unit_id=_text(series, f"{resource}.mRID", required=False),
             generation_unit_name=_text(series, f"{resource}.name", required=False),
             nominal_mw=None if nominal is None else float(nominal),
@@ -373,12 +376,24 @@ def parse_outage_document(xml_bytes: bytes) -> list[OutageRecord]:
 
 
 def read_outage_file(path: Path) -> list[OutageRecord]:
-    """Records of one downloaded file: a ZIP of XML documents, or one XML document."""
-    if path.suffix == ".zip":
-        with zipfile.ZipFile(path) as archive:
-            return [r for name in sorted(archive.namelist())
-                    for r in parse_outage_document(archive.read(name))]
-    return parse_outage_document(path.read_bytes())
+    """Records of one downloaded file: a ZIP of XML documents, or one XML document.
+
+    A document that cannot be read stops the run with the file and document named, so it can
+    be inspected (the data are never edited to make them pass).
+    """
+    if path.suffix != ".zip":
+        try:
+            return parse_outage_document(path.read_bytes())
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from error
+    records = []
+    with zipfile.ZipFile(path) as archive:
+        for name in sorted(archive.namelist()):
+            try:
+                records.extend(parse_outage_document(archive.read(name)))
+            except ValueError as error:
+                raise ValueError(f"{path} (document {name}): {error}") from error
+    return records
 
 
 def _parse_xml(xml_bytes: bytes):
@@ -472,7 +487,10 @@ def production_unit_availability(
         s_g = np.zeros(n)
         for record in (r for r in records if r.generation_unit_id == g):
             if record.nominal_mw is None:
-                raise ValueError(f"event {record.event_id}: generation unit without nominalP")
+                # No safe default: P_g sets the shortfall. Stop, naming the record.
+                raise ValueError(
+                    f"event {record.event_id}: generation unit {g} of listed unit "
+                    f"{unit.name} ({unit.mrid}) has no nominalP")
             for block in record.blocks:
                 s = _minute_slice(block, t0, n)
                 if s is not None:
@@ -493,7 +511,8 @@ def nominal_mismatches(unit: Unit, records: list[OutageRecord]) -> tuple | None:
     A difference is expected for a split unit when not every machine had an outage in the
     window; for a single generation unit it means the two sources disagree on its capacity.
     """
-    nominal = {r.generation_unit_id: r.nominal_mw for r in records if r.generation_unit_id}
+    nominal = {r.generation_unit_id: r.nominal_mw for r in records
+               if r.generation_unit_id and r.nominal_mw is not None}  # a missing one stops later
     if not nominal or abs(sum(nominal.values()) - unit.capacity_mw) <= 1.0:
         return None
     return (unit.name, unit.capacity_mw, sum(nominal.values()), len(nominal))
@@ -525,14 +544,22 @@ def reconstruct(
     by_unit: dict[str, list[OutageRecord]] = defaultdict(list)
     absent, excluded_modulation = defaultdict(int), []
     psr_mismatch = set()
+    incomplete = {"listed_units": defaultdict(int), "unlisted_units": defaultdict(int)}
     for record in records:
-        if record.production_unit_id not in units:
-            absent[f"{record.production_unit_name} ({record.psr})"] += 1
+        listed = record.production_unit_id in units
+        if listed and units[record.production_unit_id].psr not in TECHNOLOGY_OF_PSR:
+            continue
+        for name, missing in (("psrType", record.psr is None),
+                              ("name", record.production_unit_name is None),
+                              ("nominalP", record.nominal_mw is None)):
+            if missing:
+                incomplete["listed_units" if listed else "unlisted_units"][name] += 1
+        if not listed:
+            label = record.production_unit_name or record.production_unit_id
+            absent[f"{label} ({record.psr or 'type not given'})"] += 1
             continue
         unit = units[record.production_unit_id]
-        if unit.psr not in TECHNOLOGY_OF_PSR:
-            continue
-        if record.psr != unit.psr:
+        if record.psr is not None and record.psr != unit.psr:
             psr_mismatch.add((unit.name, unit.psr, record.psr))
         if exclude_declared_modulation and record.declared_modulation:
             excluded_modulation.append(record)
@@ -588,6 +615,9 @@ def reconstruct(
         "units_split_into_generation_units": sorted(split_units),
         "nominal_vs_listed_capacity_mismatches": sorted(mismatches),
         "psr_mismatches_unit_vs_event": sorted(psr_mismatch),
+        # Cleaned records missing a field, for listed units of the four technologies or for
+        # unlisted units. A listed generation unit without nominalP stops the run instead.
+        "incomplete_records": {k: dict(sorted(v.items())) for k, v in incomplete.items()},
         "declared_modulation_events_excluded": sorted(
             {f"{r.production_unit_name} {r.event_id}" for r in excluded_modulation}),
         "exclude_declared_modulation": exclude_declared_modulation,

@@ -37,6 +37,8 @@ def outage_xml(
                 f"<production_RegisteredResource.pSRType.powerSystemResources.name>{gen_name}"
                 "</production_RegisteredResource.pSRType.powerSystemResources.name>"
                 if gen else "")
+    psr_xml = (f"<production_RegisteredResource.pSRType.psrType>{psr}"
+               "</production_RegisteredResource.pSRType.psrType>" if psr else "")
     point_xml = "".join(f"<Point><position>{p}</position><quantity>{q}</quantity></Point>"
                         for p, q in points)
     reason_xml = f"<Reason><code>{reason[0]}</code><text>{reason[1]}</text></Reason>" if reason else ""
@@ -49,7 +51,7 @@ def outage_xml(
     <quantity_Measure_Unit.name>MAW</quantity_Measure_Unit.name><curveType>{curve}</curveType>
     <production_RegisteredResource.mRID>{unit}</production_RegisteredResource.mRID>
     <production_RegisteredResource.name>{unit_name}</production_RegisteredResource.name>
-    <production_RegisteredResource.pSRType.psrType>{psr}</production_RegisteredResource.pSRType.psrType>
+    {psr_xml}
     {resource}
     <production_RegisteredResource.pSRType.powerSystemResources.nominalP>{nominal}</production_RegisteredResource.pSRType.powerSystemResources.nominalP>
     <Available_Period>
@@ -489,3 +491,49 @@ def test_audit_carries_both_r2_definitions_and_their_coefficients(tmp_path):
     assert other["reported_availability_coefficient"]["nucleaire"] == pytest.approx(
         1 - 2 / hours_in_year)
     assert "Kd" in audit["kd_comparison_note"]
+
+
+# ------------------------------------------- incomplete records (2019 data: SPEM pointe)
+
+def incomplete_xml(**kwargs):
+    """A record shaped like the 2019 SPEM pointe ones: no type, no unit name, no nominalP."""
+    doc = outage_xml(psr=None, **kwargs)
+    for tag in (b"production_RegisteredResource.name",
+                b"production_RegisteredResource.pSRType.powerSystemResources.nominalP"):
+        start, end = doc.index(b"<" + tag + b">"), doc.index(b"</" + tag + b">")
+        doc = doc[:start] + doc[end + len(tag) + 3:]
+    return doc
+
+
+def test_incomplete_record_of_an_unlisted_unit_is_ignored_and_counted():
+    doc = incomplete_xml(unit="17W100P100P0335E")
+    record = ea.parse_outage_document(doc)[0]
+    assert (record.psr, record.production_unit_name, record.nominal_mw) == (None, None, None)
+    frame, audit = run(unit(1000), [doc], hours=1)
+    assert frame["nucleaire"].tolist() == pytest.approx([1000, 1000])
+    assert audit["events_for_units_not_in_list"] == {"17W100P100P0335E (type not given)": 1}
+    assert audit["incomplete_records"]["unlisted_units"] == {
+        "name": 1, "nominalP": 1, "psrType": 1}
+
+
+def test_record_without_production_type_takes_the_unit_lists_technology():
+    frame, audit = run(unit(1000), [outage_xml(psr=None)], hours=1)
+    assert frame["nucleaire"].tolist() == pytest.approx([0, 0])
+    assert audit["incomplete_records"]["listed_units"] == {"psrType": 1}
+    assert audit["psr_mismatches_unit_vs_event"] == []
+
+
+def test_listed_generation_unit_without_nominal_power_stops_the_run_by_name():
+    with pytest.raises(ValueError, match=r"generation unit GU1 of listed unit UNIT 1 \(PU1\)"):
+        run(unit(1000), [incomplete_xml()], hours=1)
+
+
+def test_unreadable_document_is_named_with_its_file(tmp_path):
+    tag = b"production_RegisteredResource.mRID"
+    bad = outage_xml().replace(b"<" + tag + b">PU1</" + tag + b">", b"")  # no unit id
+    path = tmp_path / "outages_generation_201905_offset0100.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("good.xml", outage_xml())
+        archive.writestr("bad.xml", bad)
+    with pytest.raises(ValueError, match=r"offset0100\.zip \(document bad\.xml\): missing field"):
+        ea.read_outage_file(path)
