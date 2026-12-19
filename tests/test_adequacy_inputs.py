@@ -54,7 +54,7 @@ def test_generation_based_cases_use_monthly_statistics(make_year):
     nuclear_feb = np.r_[np.full(48, 40_000.0), np.linspace(45_000, 55_000, 48)]
     df = make_year(2019, days=2, start="2019-01-31", values={"nucleaire": nuclear_feb})
     assert generation_based_availability(df, "max", 0.0)[2] == pytest.approx(55_000.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="nuclear must be 'mean' or 'max'"):
         generation_based_availability(df, "median", 0.0)
 
 
@@ -88,7 +88,7 @@ def test_lowest_daily_mean_uses_each_days_own_number_of_half_hours():
     df = pd.DataFrame({"month": [3] * 94, "day": ["normal"] * 48 + ["dst"] * 46})
     total = pd.Series([100.0] * 48 + [50.0] * 23 + [150.0] * 23)
     assert aggregate_availability(total, df, "lowest_daily_mean")[3] == pytest.approx(100.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown aggregation method"):
         aggregate_availability(total, df, "minimum")
 
 

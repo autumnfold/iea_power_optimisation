@@ -28,9 +28,9 @@ import pandas as pd
 from src.adequacy.checks import (
     availability_vs_generation,
     balance_residual,
+    fallback_diagnostic,
     hydro_capacity_check,
     import_comparison,
-    fallback_diagnostic,
     official_test_b,
     official_test_b_not_evaluated,
 )

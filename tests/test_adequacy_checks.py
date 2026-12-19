@@ -6,8 +6,8 @@ import pytest
 from src.adequacy.checks import (
     availability_vs_generation,
     balance_residual,
-    hydro_capacity_check,
     fallback_diagnostic,
+    hydro_capacity_check,
     import_comparison,
     official_test_b,
     official_test_b_not_evaluated,
@@ -53,7 +53,8 @@ def test_official_test_b_threshold_is_inclusive():
 def test_official_test_b_not_evaluated_has_no_result():
     r = official_test_b_not_evaluated()
     assert r["status"] == "not evaluated"
-    assert "unmet_gwh" not in r and "within_tolerance" not in r
+    assert "unmet_gwh" not in r
+    assert "within_tolerance" not in r
 
 
 def test_fallback_diagnostic_is_labelled_and_has_no_pass_fail():

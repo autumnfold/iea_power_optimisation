@@ -1,0 +1,28 @@
+# Ruff configuration (lint and format). CI runs `ruff check .` and `ruff format --check .`.
+# Rule families are chosen to catch mistakes, not to enforce taste. See PROJECT_STATE.md, section 7.
+
+target-version = "py312"
+line-length = 100
+
+[lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings (stray whitespace)
+    "F",    # pyflakes: undefined names, unused imports and variables
+    "I",    # import order, so agent diffs never reshuffle imports
+    "B",    # flake8-bugbear: mutable defaults, loop-variable closures, other bug patterns
+    "UP",   # pyupgrade: modern syntax for Python 3.12
+    "PT",   # flake8-pytest-style: precise pytest.raises, one condition per assert
+    "NPY",  # NumPy: deprecated and legacy APIs (e.g. the global random state)
+    "PD",   # pandas-vet: pandas pitfalls such as inplace=True
+    "RUF",  # Ruff's own checks, including unescaped regex patterns in pytest.raises(match=...)
+    "C4",   # unnecessary comprehensions and collection calls
+    "SIM",  # simplifiable conditionals and context managers
+]
+ignore = [
+    "E501",   # line length is the formatter's job; the lines left over are long strings
+    "PD008",  # `.at` is the right accessor for one scalar; the rule would force `.loc`
+]
+
+[lint.isort]
+known-first-party = ["src"]

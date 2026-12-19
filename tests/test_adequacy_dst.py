@@ -146,7 +146,7 @@ def test_missing_measurement_is_rejected_not_dropped(tmp_path, odre_frame, write
     # The first version of the loader dropped half-hour rows with an empty consumption.
     frame = odre_frame(2019, seed=12)
     frame.loc[at(frame, "2019-06-15", "12:00"), "consommation"] = np.nan
-    with pytest.raises(ValueError, match="missing measurements.*2019-06-15 12:00 consommation"):
+    with pytest.raises(ValueError, match=r"missing measurements.*2019-06-15 12:00 consommation"):
         write_and_load(tmp_path, write_csv, frame, 2019)
 
 

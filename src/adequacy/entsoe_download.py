@@ -45,7 +45,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -102,7 +102,7 @@ def redact(text: str, token: str) -> str:
 
 def utc_stamp(moment: datetime) -> str:
     """API time format: yyyyMMddHHmm in UTC."""
-    return moment.astimezone(timezone.utc).strftime("%Y%m%d%H%M")
+    return moment.astimezone(UTC).strftime("%Y%m%d%H%M")
 
 
 def paris_month_start(year: int, month: int) -> datetime:
@@ -235,7 +235,7 @@ def download(dataset: str, year: int, out_root: Path, token: str, force: bool = 
                     f"{dataset} {label}: more than {MAX_OFFSET + PAGE_SIZE} documents in one month; "
                     "the period must be split further. Tell Browser Claude; files so far are kept.")
     manifest = {"dataset": dataset, "year": year, "api": API_URL,
-                "downloaded_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "downloaded_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
                 "requests": entries}
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2))
     return manifest

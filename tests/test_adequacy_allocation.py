@@ -144,7 +144,7 @@ def test_two_resource_lp_reduces_to_water_filling_without_pumped_storage():
 
 
 def test_lp_rejects_unknown_objective():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="objective must be 'energy' or 'peak'"):
         min_shortfall_lp(np.array([1.0]), [(1.0, 1.0)], "cost", DT)
 
 

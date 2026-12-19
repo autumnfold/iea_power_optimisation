@@ -68,12 +68,14 @@ def test_missing_token_explains_how_to_set_it(monkeypatch):
 def test_single_request_saves_raw_xml_and_a_manifest_without_the_token(repo):
     api = FakeAPI([(200, b"<GL_MarketDocument>...</GL_MarketDocument>")])
     manifest = ed.download("load", 2019, repo / "data" / "entsoe", TOKEN, get=api, sleep=no_sleep)
-    assert "documentType=A65" in api.urls[0] and "outBiddingZone_Domain=10YFR-RTE------C" in api.urls[0]
+    assert "documentType=A65" in api.urls[0]
+    assert "outBiddingZone_Domain=10YFR-RTE------C" in api.urls[0]
     saved = repo / "data" / "entsoe" / "load" / "2019" / "load_2019.xml"
     assert saved.read_bytes().startswith(b"<GL_MarketDocument")
     assert manifest["requests"][0]["outcome"] == "saved"
     text = (saved.parent / "manifest.json").read_text()
-    assert TOKEN not in text and json.loads(text)["requests"][0]["sha256"]
+    assert TOKEN not in text
+    assert json.loads(text)["requests"][0]["sha256"]
 
 
 def test_outages_are_paged_until_no_matching_data(repo):
@@ -82,8 +84,11 @@ def test_outages_are_paged_until_no_matching_data(repo):
     answers += [(200, ack("No matching data found"))] * 11
     api = FakeAPI(answers)
     manifest = ed.download("outages_generation", 2022, repo / "data" / "entsoe", TOKEN, get=api, sleep=no_sleep)
-    assert "offset=0" in api.urls[0] and "offset=100" in api.urls[1] and "offset=200" in api.urls[2]
-    assert "documentType=A80" in api.urls[0] and "biddingZone_Domain=10YFR-RTE------C" in api.urls[0]
+    assert "offset=0" in api.urls[0]
+    assert "offset=100" in api.urls[1]
+    assert "offset=200" in api.urls[2]
+    assert "documentType=A80" in api.urls[0]
+    assert "biddingZone_Domain=10YFR-RTE------C" in api.urls[0]
     folder = repo / "data" / "entsoe" / "outages_generation" / "2022"
     assert sorted(p.name for p in folder.glob("*.zip")) == [
         "outages_generation_202201_offset0000.zip", "outages_generation_202201_offset0100.zip"]
@@ -96,7 +101,8 @@ def test_existing_files_are_kept_so_a_download_can_resume(repo):
     (folder / "load_2019.xml").write_bytes(b"<old/>")
     api = FakeAPI([])
     manifest = ed.download("load", 2019, repo / "data" / "entsoe", TOKEN, get=api, sleep=no_sleep)
-    assert api.urls == [] and manifest["requests"][0]["outcome"] == "kept existing file"
+    assert api.urls == []
+    assert manifest["requests"][0]["outcome"] == "kept existing file"
     api = FakeAPI([(200, b"<new/>")])
     ed.download("load", 2019, repo / "data" / "entsoe", TOKEN, force=True, get=api, sleep=no_sleep)
     assert (folder / "load_2019.xml").read_bytes() == b"<new/>"
@@ -106,7 +112,8 @@ def test_rejected_token_gives_an_actionable_message_without_the_token(repo):
     api = FakeAPI([(401, b"Unauthorized")])
     with pytest.raises(ed.DownloadError) as error:
         ed.download("load", 2019, repo / "data" / "entsoe", TOKEN, get=api, sleep=no_sleep)
-    assert "rejected the token" in str(error.value) and TOKEN not in str(error.value)
+    assert "rejected the token" in str(error.value)
+    assert TOKEN not in str(error.value)
 
 
 def test_refusal_reason_is_reported_and_redacted(repo):
@@ -128,7 +135,8 @@ def test_rate_limit_is_retried_then_reported(repo):
     waits = []
     api = FakeAPI([(429, b""), (200, b"<GL_MarketDocument/>")])
     ed.download("load", 2019, repo / "data" / "entsoe", TOKEN, get=api, sleep=waits.append)
-    assert len(api.urls) == 2 and ed.RETRY_WAIT_S in waits
+    assert len(api.urls) == 2
+    assert ed.RETRY_WAIT_S in waits
     api = FakeAPI([(429, b"")] * ed.RETRIES)
     with pytest.raises(ed.DownloadError, match="kept answering HTTP 429"):
         ed.download("load", 2022, repo / "data" / "entsoe", TOKEN, get=api, sleep=no_sleep)
@@ -141,7 +149,7 @@ def test_refuses_to_write_outside_data(repo):
 
 def test_refuses_when_data_is_not_gitignored(repo):
     (repo / ".gitignore").write_text(".venv/\n")
-    with pytest.raises(ed.DownloadError, match="not listed in .gitignore"):
+    with pytest.raises(ed.DownloadError, match=r"not listed in \.gitignore"):
         ed.download("load", 2019, repo / "data" / "entsoe", TOKEN, get=FakeAPI([]), sleep=no_sleep)
 
 
@@ -150,4 +158,5 @@ def test_command_line_reports_errors_without_traceback_or_token(repo, monkeypatc
     monkeypatch.setattr(ed, "http_get", FakeAPI([(403, b"Forbidden")]))  # no network
     assert ed.main(["load", "--year", "2019"]) == 1
     err = capsys.readouterr().err
-    assert "rejected the token" in err and TOKEN not in err
+    assert "rejected the token" in err
+    assert TOKEN not in err
