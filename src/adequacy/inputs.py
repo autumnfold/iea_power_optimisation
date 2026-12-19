@@ -24,33 +24,41 @@ def demand_side(df: pd.DataFrame) -> pd.DataFrame:
     # C - W - S - R - B: demand left after the generation that is taken as observed in
     # every pumped-storage variant.
     before_storage = (
-        df["consommation"] - df["eolien"] - df["solaire"]
-        - df["hydraulique_fil_eau_eclusee"] - df["bioenergies"]
+        df["consommation"]
+        - df["eolien"]
+        - df["solaire"]
+        - df["hydraulique_fil_eau_eclusee"]
+        - df["bioenergies"]
     )
-    return pd.DataFrame({
-        "ts_utc": df["ts_utc"],
-        "month": df["month"],
-        # Baseline (D19): subtract the observed net pumped-storage profile g_obs - p.
-        "net_demand_baseline": before_storage - (g_obs - pumping),
-        # Flexible: observed pumping stays as load; g_obs is NOT subtracted, because the
-        # model chooses pumped-storage generation itself (a decision variable).
-        "net_demand_flexible": before_storage + pumping,
-        "lake_output": df["hydraulique_lacs"],
-        "ps_generation": g_obs,
-        "pumping": pumping,
-    })
+    return pd.DataFrame(
+        {
+            "ts_utc": df["ts_utc"],
+            "month": df["month"],
+            # Baseline (D19): subtract the observed net pumped-storage profile g_obs - p.
+            "net_demand_baseline": before_storage - (g_obs - pumping),
+            # Flexible: observed pumping stays as load; g_obs is NOT subtracted, because the
+            # model chooses pumped-storage generation itself (a decision variable).
+            "net_demand_flexible": before_storage + pumping,
+            "lake_output": df["hydraulique_lacs"],
+            "ps_generation": g_obs,
+            "pumping": pumping,
+        }
+    )
 
 
 def monthly_budgets(ds: pd.DataFrame) -> pd.DataFrame:
     """Monthly energy budgets (MWh): E^L_m for lakes and E^T_m for pumped-storage generation."""
     by_month = ds.groupby("month")
-    return pd.DataFrame({
-        "lake_budget_mwh": by_month["lake_output"].sum() * DT_H,
-        "ps_budget_mwh": by_month["ps_generation"].sum() * DT_H,
-    })
+    return pd.DataFrame(
+        {
+            "lake_budget_mwh": by_month["lake_output"].sum() * DT_H,
+            "ps_budget_mwh": by_month["ps_generation"].sum() * DT_H,
+        }
+    )
 
 
 # ---------------------------------------------------------------- driver A: availability
+
 
 def observed_fossil_max(df: pd.DataFrame) -> float:
     """Sum over gas, coal and oil of each technology's highest observed output in the year (MW).
@@ -157,8 +165,10 @@ def hydro_capacity(
     a lower bound on the installed capacity, not the installed capacity itself.
     """
     if all((y, technology) in capacities for y in years_data):
-        return {y: {"mw": capacities[(y, technology)], "basis": "installed capacity (sourced)"}
-                for y in years_data}
+        return {
+            y: {"mw": capacities[(y, technology)], "basis": "installed capacity (sourced)"}
+            for y in years_data
+        }
     proxy = max(float(df[column].max()) for df in years_data.values())
     basis = "observed-output proxy: highest observed output, a lower bound on installed capacity"
     return {y: {"mw": proxy, "basis": basis} for y in years_data}

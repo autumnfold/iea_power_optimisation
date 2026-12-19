@@ -38,9 +38,13 @@ def availability_vs_generation(availability: pd.DataFrame, df: pd.DataFrame) -> 
     """
     uncertain = df["dst_pass_uncertain"]
     merged = df.loc[~uncertain, ["ts_utc", "nucleaire", *FOSSIL]].merge(
-        availability, on="ts_utc", how="inner", suffixes=("_gen", "_avail"))
-    report = {"matched_half_hours": len(merged), "eco2mix_half_hours": len(df),
-              "excluded_dst_pass_uncertain": int(uncertain.sum())}
+        availability, on="ts_utc", how="inner", suffixes=("_gen", "_avail")
+    )
+    report = {
+        "matched_half_hours": len(merged),
+        "eco2mix_half_hours": len(df),
+        "excluded_dst_pass_uncertain": int(uncertain.sum()),
+    }
     for tech in ["nucleaire", *FOSSIL]:
         if tech not in availability.columns:
             continue
@@ -57,12 +61,17 @@ def availability_vs_generation(availability: pd.DataFrame, df: pd.DataFrame) -> 
 def hydro_capacity_check(capacity_mw: float, observed: pd.Series) -> dict:
     """A hydro power limit must be at least the highest observed output it has to allow."""
     highest = float(observed.max())
-    return {"capacity_mw": capacity_mw, "highest_observed_mw": highest,
-            "ok": capacity_mw >= highest}
+    return {
+        "capacity_mw": capacity_mw,
+        "highest_observed_mw": highest,
+        "ok": capacity_mw >= highest,
+    }
 
 
-OFFICIAL_TEST_B = ("A1 (modelled 2019), flexible pumped storage, reconstructed availability "
-                   "with monthly-mean aggregation (v6 section 8.3; D25)")
+OFFICIAL_TEST_B = (
+    "A1 (modelled 2019), flexible pumped storage, reconstructed availability "
+    "with monthly-mean aggregation (v6 section 8.3; D25)"
+)
 
 
 def official_test_b(unmet_a1_mwh: float) -> dict:
@@ -83,7 +92,7 @@ def official_test_b_not_evaluated() -> dict:
         "status": "not evaluated",
         "configuration": OFFICIAL_TEST_B,
         "reason": "reconstructed availability is not available; no other configuration "
-                  "stands in for Test B (D25)",
+        "stands in for Test B (D25)",
     }
 
 
@@ -123,10 +132,12 @@ def import_comparison(shortfall: pd.Series, df: pd.DataFrame) -> dict:
             "note": "timing from the allocation rule used (one optimal allocation among many)",
             "short_half_hours": int(short.sum()),
             "share_of_short_half_hours_with_net_imports": (
-                float((x[short] > 0).mean()) if short.any() else None),
+                float((x[short] > 0).mean()) if short.any() else None
+            ),
             "net_imports_during_short_half_hours_gwh": float(x[short].sum() * gwh),
             "shortfall_above_observed_net_imports_gwh": float(
-                (s - x.clip(min=0.0)).clip(min=0.0).sum() * gwh),
+                (s - x.clip(min=0.0)).clip(min=0.0).sum() * gwh
+            ),
             "net_import_at_peak_shortfall_gw": float(x[at_peak] / 1e3) if short.any() else None,
         },
     }

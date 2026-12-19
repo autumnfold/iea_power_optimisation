@@ -41,33 +41,89 @@ def data_quantities(years: dict) -> list[dict]:
             ("pumped_storage_budget", "GWh"): budgets["ps_budget_mwh"].sum() / 1e3,
             ("pumping", "GWh"): ds["pumping"].sum() * DT_H / 1e3,
         }
-        rows += [{"section": "data", "year": y, "quantity": q, "unit": u, "value": float(v)}
-                 for (q, u), v in annual.items()]
+        rows += [
+            {"section": "data", "year": y, "quantity": q, "unit": u, "value": float(v)}
+            for (q, u), v in annual.items()
+        ]
         for month, b in budgets.iterrows():
-            rows += [{"section": "data_monthly", "year": y, "month": int(month), "quantity": q,
-                      "unit": "GWh", "value": float(b[col] / 1e3)}
-                     for q, col in (("lake_budget", "lake_budget_mwh"),
-                                    ("pumped_storage_budget", "ps_budget_mwh"))]
+            rows += [
+                {
+                    "section": "data_monthly",
+                    "year": y,
+                    "month": int(month),
+                    "quantity": q,
+                    "unit": "GWh",
+                    "value": float(b[col] / 1e3),
+                }
+                for q, col in (
+                    ("lake_budget", "lake_budget_mwh"),
+                    ("pumped_storage_budget", "ps_budget_mwh"),
+                )
+            ]
     return rows
 
 
-def result_quantities(scenarios: pd.DataFrame, monthly: pd.DataFrame, shapley: pd.DataFrame) -> list[dict]:
+def result_quantities(
+    scenarios: pd.DataFrame, monthly: pd.DataFrame, shapley: pd.DataFrame
+) -> list[dict]:
     """U, P and hours short per scenario, U per month, and the Shapley table, as rows."""
     rows = []
     for r in scenarios.itertuples():
         keys = {"case": r.case, "pumped_storage": r.pumped_storage, "scenario": r.scenario}
-        rows += [{"section": "scenario", **keys, "quantity": "unmet_energy_U", "unit": "GWh", "value": r.unmet_gwh},
-                 {"section": "scenario", **keys, "quantity": "peak_shortfall_P", "unit": "GW", "value": r.peak_gw},
-                 {"section": "scenario", **keys, "quantity": "hours_short", "unit": "h", "value": r.hours_short}]
-    rows += [{"section": "scenario_monthly", "case": r.case, "pumped_storage": r.pumped_storage,
-              "scenario": r.scenario, "month": int(r.month), "quantity": "unmet_energy_U",
-              "unit": "GWh", "value": r.unmet_gwh} for r in monthly.itertuples()]
+        rows += [
+            {
+                "section": "scenario",
+                **keys,
+                "quantity": "unmet_energy_U",
+                "unit": "GWh",
+                "value": r.unmet_gwh,
+            },
+            {
+                "section": "scenario",
+                **keys,
+                "quantity": "peak_shortfall_P",
+                "unit": "GW",
+                "value": r.peak_gw,
+            },
+            {
+                "section": "scenario",
+                **keys,
+                "quantity": "hours_short",
+                "unit": "h",
+                "value": r.hours_short,
+            },
+        ]
+    rows += [
+        {
+            "section": "scenario_monthly",
+            "case": r.case,
+            "pumped_storage": r.pumped_storage,
+            "scenario": r.scenario,
+            "month": int(r.month),
+            "quantity": "unmet_energy_U",
+            "unit": "GWh",
+            "value": r.unmet_gwh,
+        }
+        for r in monthly.itertuples()
+    ]
     for r in shapley.itertuples():
         metric, unit = ("U", "GWh") if r.metric == "unmet_gwh" else ("P", "GW")
-        rows += [{"section": "shapley", "case": r.case, "pumped_storage": r.pumped_storage,
-                  "quantity": f"{name}({metric})", "unit": unit, "value": getattr(r, col)}
-                 for name, col in (("total", "total"), ("phi_D", "phi_D"), ("phi_A", "phi_A"),
-                                   ("interaction", "interaction"))]
+        rows += [
+            {
+                "section": "shapley",
+                "case": r.case,
+                "pumped_storage": r.pumped_storage,
+                "quantity": f"{name}({metric})",
+                "unit": unit,
+                "value": getattr(r, col),
+            }
+            for name, col in (
+                ("total", "total"),
+                ("phi_D", "phi_D"),
+                ("phi_A", "phi_A"),
+                ("interaction", "interaction"),
+            )
+        ]
     return rows
 
 
@@ -89,8 +145,9 @@ def as_table(rows: list[dict]) -> pd.DataFrame:
 
 def compare(before: pd.DataFrame, after: pd.DataFrame) -> pd.DataFrame:
     """Join the two runs on every key and add absolute and relative differences."""
-    table = before.merge(after, on=KEYS, how="outer", suffixes=("_before", "_after"),
-                         validate="one_to_one")
+    table = before.merge(
+        after, on=KEYS, how="outer", suffixes=("_before", "_after"), validate="one_to_one"
+    )
     table["abs_diff"] = table["value_after"] - table["value_before"]
     with np.errstate(divide="ignore", invalid="ignore"):
         rel = table["abs_diff"] / table["value_before"].abs()
@@ -104,7 +161,9 @@ def run_comparison(args: argparse.Namespace) -> pd.DataFrame:
     for apply_policy in (False, True):
         years, _audits, capacities, aligned = load_inputs(args, apply_dst_policy=apply_policy)
         _report, scenarios, monthly, shapley = analyse(years, capacities, aligned)
-        tables.append(as_table(data_quantities(years) + result_quantities(scenarios, monthly, shapley)))
+        tables.append(
+            as_table(data_quantities(years) + result_quantities(scenarios, monthly, shapley))
+        )
     table = compare(*tables)
     args.out.mkdir(parents=True, exist_ok=True)
     table.to_csv(args.out / "dst_comparison.csv", index=False, float_format="%.6g")

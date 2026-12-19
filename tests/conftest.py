@@ -56,7 +56,7 @@ def balanced_random_year(year: int, days: int, seed: int):
 
 # Which genuine row fills each non-existent spring label, as observed in the real files.
 SPRING_FILL = {
-    "next": {"02:00": "03:00", "02:30": "03:30"},        # 2022: both copy the following row
+    "next": {"02:00": "03:00", "02:30": "03:30"},  # 2022: both copy the following row
     "mixed_2019": {"02:00": "03:00", "02:30": "01:30"},  # 2019: 02:30 copies the PRECEDING row
 }
 
@@ -74,17 +74,23 @@ def odre_year_frame(year: int, seed: int = 0, spring_fill: str = "next") -> pd.D
     labels = pd.date_range(f"{year}-01-01", f"{year + 1}-01-01", freq="30min", inclusive="left")
     n = len(labels)
     # ODRE's stamps: winter time for repeated labels, +1 h for non-existent ones.
-    stamps = labels.tz_localize(TIMEZONE, ambiguous=np.zeros(n, dtype=bool),
-                                nonexistent=pd.Timedelta("1h"))
-    grid = pd.date_range(pd.Timestamp(f"{year}-01-01", tz=TIMEZONE),
-                         pd.Timestamp(f"{year + 1}-01-01", tz=TIMEZONE), freq="30min", inclusive="left")
+    stamps = labels.tz_localize(
+        TIMEZONE, ambiguous=np.zeros(n, dtype=bool), nonexistent=pd.Timedelta("1h")
+    )
+    grid = pd.date_range(
+        pd.Timestamp(f"{year}-01-01", tz=TIMEZONE),
+        pd.Timestamp(f"{year + 1}-01-01", tz=TIMEZONE),
+        freq="30min",
+        inclusive="left",
+    )
     truth = pd.DataFrame(balanced_values(len(grid), seed), index=grid)
     frame = truth.reindex(stamps).reset_index(drop=True)  # each label takes its instant's values
     frame.insert(0, "date", labels.strftime("%Y-%m-%d"))
     frame.insert(1, "heure", labels.strftime("%H:%M"))
     frame.insert(2, "date_heure", [t.isoformat() for t in stamps])
-    nonexistent = labels.tz_localize(TIMEZONE, ambiguous=np.ones(n, dtype=bool),
-                                     nonexistent="NaT").isna()
+    nonexistent = labels.tz_localize(
+        TIMEZONE, ambiguous=np.ones(n, dtype=bool), nonexistent="NaT"
+    ).isna()
     spring_day = frame.loc[nonexistent, "date"].iloc[0]
     for filler, source in SPRING_FILL[spring_fill].items():
         on_day = frame["date"] == spring_day
@@ -101,14 +107,17 @@ def write_odre_csv(path, frame: pd.DataFrame) -> None:
     label = pd.to_datetime(frame["date"] + " " + frame["heure"]) + pd.Timedelta(minutes=15)
     quarter["heure"] = label.dt.strftime("%H:%M")
     quarter["date_heure"] = [
-        (pd.Timestamp(s) + pd.Timedelta(minutes=15)).isoformat() for s in frame["date_heure"]]
+        (pd.Timestamp(s) + pd.Timedelta(minutes=15)).isoformat() for s in frame["date_heure"]
+    ]
     for c in REQUIRED:
         quarter[c] = np.nan
     # Interleave: half-hour row i at position 2i, its quarter-hour row at 2i + 1.
-    both = pd.concat([frame.set_axis(range(0, 2 * len(frame), 2)),
-                      quarter.set_axis(range(1, 2 * len(frame), 2))]).sort_index()
+    both = pd.concat(
+        [frame.set_axis(range(0, 2 * len(frame), 2)), quarter.set_axis(range(1, 2 * len(frame), 2))]
+    ).sort_index()
     both[["date", "heure", "date_heure", *REQUIRED]].to_csv(
-        path, sep=";", index=False, na_rep="", float_format="%.3f")
+        path, sep=";", index=False, na_rep="", float_format="%.3f"
+    )
 
 
 @pytest.fixture

@@ -41,8 +41,10 @@ TOP_VIOLATIONS = 10  # how many of the largest violations are listed, for inspec
 def reconstruction_files(folder: Path, year: int, suffix: str) -> tuple[Path, Path] | None:
     """(series CSV, audit JSON) of one reconstruction variant, or None if it was not run."""
     audit = folder / f"availability_{year}{suffix}_audit.json"
-    for name in (f"listed_units_availability_{year}{suffix}.csv",
-                 f"availability_{year}{suffix}.csv"):
+    for name in (
+        f"listed_units_availability_{year}{suffix}.csv",
+        f"availability_{year}{suffix}.csv",
+    ):
         if (folder / name).exists() and audit.exists():
             return folder / name, audit
     return None
@@ -81,40 +83,55 @@ def compare(df: pd.DataFrame, avail: pd.DataFrame) -> dict:
         "compared_half_hours": len(merged),
     }
     report["margin_mw"] = {  # availability minus generation
-        "min": float(margin.min()), "p01": float(margin.quantile(0.01)),
-        "p05": float(margin.quantile(0.05)), "median": float(margin.median()),
+        "min": float(margin.min()),
+        "p01": float(margin.quantile(0.01)),
+        "p05": float(margin.quantile(0.05)),
+        "median": float(margin.median()),
         "mean": float(margin.mean()),
     }
     # Generated energy over available energy, on the compared half-hours: close to EDF's Ku
     # (utilisation factor) only if availability were technical (see the audit's Kd note).
     report["generation_over_availability"] = float(
-        merged["nucleaire_gen"].sum() / merged["nucleaire_avail"].sum())
+        merged["nucleaire_gen"].sum() / merged["nucleaire_avail"].sum()
+    )
     monthly = merged.assign(margin=margin, excess=excess, violating=excess > 0).groupby("month")
-    report["monthly"] = pd.DataFrame({
-        "mean_availability_mw": monthly["nucleaire_avail"].mean(),
-        "mean_generation_mw": monthly["nucleaire_gen"].mean(),
-        "min_margin_mw": monthly["margin"].min(),
-        "violating_half_hours": monthly["violating"].sum().astype(int),
-        "violation_energy_mwh": monthly["excess"].sum() * DT_H,
-    }).reset_index()
+    report["monthly"] = pd.DataFrame(
+        {
+            "mean_availability_mw": monthly["nucleaire_avail"].mean(),
+            "mean_generation_mw": monthly["nucleaire_gen"].mean(),
+            "min_margin_mw": monthly["margin"].min(),
+            "violating_half_hours": monthly["violating"].sum().astype(int),
+            "violation_energy_mwh": monthly["excess"].sum() * DT_H,
+        }
+    ).reset_index()
     top = merged.assign(excess=excess).nlargest(TOP_VIOLATIONS, "excess")
     top = top.loc[top["excess"] > 0]
     report["largest_violations"] = [
-        {"ts_utc": t.isoformat(), "availability_mw": float(a), "generation_mw": float(g),
-         "excess_mw": float(e)}
-        for t, a, g, e in top[["ts_utc", "nucleaire_avail", "nucleaire_gen", "excess"]]
-        .itertuples(index=False)]
+        {
+            "ts_utc": t.isoformat(),
+            "availability_mw": float(a),
+            "generation_mw": float(g),
+            "excess_mw": float(e),
+        }
+        for t, a, g, e in top[["ts_utc", "nucleaire_avail", "nucleaire_gen", "excess"]].itertuples(
+            index=False
+        )
+    ]
     return report
 
 
 def audit_summary(audit: dict) -> dict:
     """What the validation needs from a reconstruction audit: definitions and coverage."""
-    unconfirmed = {d: c["months_not_confirmed_complete"]
-                   for d, c in audit.get("download_coverage", {}).items()
-                   if c["months_not_confirmed_complete"]}
+    unconfirmed = {
+        d: c["months_not_confirmed_complete"]
+        for d, c in audit.get("download_coverage", {}).items()
+        if c["months_not_confirmed_complete"]
+    }
     return {
         "definition": audit["definition"],
-        "reported_availability_coefficient": audit["reported_availability_coefficient"]["nucleaire"],
+        "reported_availability_coefficient": audit["reported_availability_coefficient"][
+            "nucleaire"
+        ],
         "nuclear_events_active_by_month": audit["events_active_by_month"]["nucleaire"],
         "download_months_not_confirmed_complete": unconfirmed,
         "kd_comparison_note": audit.get("kd_comparison_note"),
@@ -148,8 +165,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--y2019", type=Path)
     ap.add_argument("--y2022", type=Path)
-    ap.add_argument("--reconstruction-dir", type=Path,
-                    default=Path("results/entsoe_availability"))
+    ap.add_argument("--reconstruction-dir", type=Path, default=Path("results/entsoe_availability"))
     ap.add_argument("--out", type=Path, default=Path("results/nuclear_validation"))
     args = ap.parse_args(argv)
     years = {y: p for y, p in ((2019, args.y2019), (2022, args.y2022)) if p is not None}
@@ -169,9 +185,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{year} {variant}: {result}")
                 continue
             v = result["violations"]["nucleaire"]
-            print(f"{year} {variant}: {v['violating_half_hours']} half-hours with generation "
-                  f"above availability (largest {v['largest_violation_mw']:.0f} MW); "
-                  f"coefficient {result['reconstruction']['reported_availability_coefficient']:.3f}")
+            print(
+                f"{year} {variant}: {v['violating_half_hours']} half-hours with generation "
+                f"above availability (largest {v['largest_violation_mw']:.0f} MW); "
+                f"coefficient {result['reconstruction']['reported_availability_coefficient']:.3f}"
+            )
     print(f"wrote {args.out / 'nuclear_validation.json'} ({KIND})")
     return 0
 

@@ -6,8 +6,8 @@ import pytest
 from src.adequacy.checks import (
     availability_vs_generation,
     balance_residual,
-    hydro_capacity_check,
     fallback_diagnostic,
+    hydro_capacity_check,
     import_comparison,
     official_test_b,
     official_test_b_not_evaluated,
@@ -25,8 +25,15 @@ def test_balance_residual_is_zero_for_balanced_data_and_detects_a_gap(make_balan
 
 def test_availability_below_generation_is_located(make_year):
     df = make_year(2019, days=1, values={"nucleaire": 40_000.0, "gaz": 5_000.0})
-    avail = pd.DataFrame({"ts_utc": df["ts_utc"], "nucleaire": 41_000.0, "gaz": 5_000.0,
-                          "charbon": 0.0, "fioul": 0.0})
+    avail = pd.DataFrame(
+        {
+            "ts_utc": df["ts_utc"],
+            "nucleaire": 41_000.0,
+            "gaz": 5_000.0,
+            "charbon": 0.0,
+            "fioul": 0.0,
+        }
+    )
     avail.loc[7, "nucleaire"] = 39_970.0  # 30 MW below observed generation in one half-hour
     r = availability_vs_generation(avail, df)
     assert r["matched_half_hours"] == 48
@@ -53,7 +60,8 @@ def test_official_test_b_threshold_is_inclusive():
 def test_official_test_b_not_evaluated_has_no_result():
     r = official_test_b_not_evaluated()
     assert r["status"] == "not evaluated"
-    assert "unmet_gwh" not in r and "within_tolerance" not in r
+    assert "unmet_gwh" not in r
+    assert "within_tolerance" not in r
 
 
 def test_fallback_diagnostic_is_labelled_and_has_no_pass_fail():

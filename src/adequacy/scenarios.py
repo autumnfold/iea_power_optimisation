@@ -110,6 +110,7 @@ def attribute(results: dict[str, AdequacyResult]) -> dict:
     (the monthly shares add up to the annual ones). Peak shortfall is a maximum over the
     year: it has no monthly decomposition.
     """
+
     def shapley_of(values: dict[str, float]) -> TwoPlayerShapley:
         return shapley_two_players(values["A1"], values["A2"], values["A3"], values["A4"])
 
