@@ -25,8 +25,15 @@ def test_balance_residual_is_zero_for_balanced_data_and_detects_a_gap(make_balan
 
 def test_availability_below_generation_is_located(make_year):
     df = make_year(2019, days=1, values={"nucleaire": 40_000.0, "gaz": 5_000.0})
-    avail = pd.DataFrame({"ts_utc": df["ts_utc"], "nucleaire": 41_000.0, "gaz": 5_000.0,
-                          "charbon": 0.0, "fioul": 0.0})
+    avail = pd.DataFrame(
+        {
+            "ts_utc": df["ts_utc"],
+            "nucleaire": 41_000.0,
+            "gaz": 5_000.0,
+            "charbon": 0.0,
+            "fioul": 0.0,
+        }
+    )
     avail.loc[7, "nucleaire"] = 39_970.0  # 30 MW below observed generation in one half-hour
     r = availability_vs_generation(avail, df)
     assert r["matched_half_hours"] == 48

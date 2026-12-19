@@ -16,9 +16,9 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class TwoPlayerShapley:
-    total: float        # v11 - v00, the change to explain
-    phi_d: float        # share of driver D
-    phi_a: float        # share of driver A
+    total: float  # v11 - v00, the change to explain
+    phi_d: float  # share of driver D
+    phi_a: float  # share of driver A
     interaction: float  # v11 - v10 - v01 + v00, split equally between the players
 
 

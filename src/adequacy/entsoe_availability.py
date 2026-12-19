@@ -88,23 +88,32 @@ HALF_HOUR_MINUTES = 30
 
 # What the series measures (R2). Neither variant is technical availability.
 DEFINITIONS = {
-    False: ("reported operational availability: net capacity of the listed units minus every "
-            "outage still active after cleaning, including outages declared for modulation (R2)"),
-    True: ("reported availability excluding declared modulation: as the operational series, "
-           "without outages whose reason text says 'modulation' (R2 sensitivity). Undeclared "
-           "economic shutdowns and externally caused limits are still subtracted, so this is "
-           "not technical availability either"),
+    False: (
+        "reported operational availability: net capacity of the listed units minus every "
+        "outage still active after cleaning, including outages declared for modulation (R2)"
+    ),
+    True: (
+        "reported availability excluding declared modulation: as the operational series, "
+        "without outages whose reason text says 'modulation' (R2 sensitivity). Undeclared "
+        "economic shutdowns and externally caused limits are still subtracted, so this is "
+        "not technical availability either"
+    ),
 }
-KD_NOTE = ("EDF's Kd counts only technical unavailability. It is closest to the coefficient "
-           "excluding declared modulation, which should still sit below Kd where undeclared "
-           "economic or external limits were reported as outages, and above it where deratings "
-           "below the reporting threshold are missing. Both use energy over installed capacity "
-           "for the calendar year.")
-TIME_CONVENTION = ("row ts_utc holds the mean over [ts_utc, interval_end_utc), both in UTC, "
-                   "interval_end_utc = ts_utc + 30 min, from a 1-minute series (R5)")
+KD_NOTE = (
+    "EDF's Kd counts only technical unavailability. It is closest to the coefficient "
+    "excluding declared modulation, which should still sit below Kd where undeclared "
+    "economic or external limits were reported as outages, and above it where deratings "
+    "below the reporting threshold are missing. Both use energy over installed capacity "
+    "for the calendar year."
+)
+TIME_CONVENTION = (
+    "row ts_utc holds the mean over [ts_utc, interval_end_utc), both in UTC, "
+    "interval_end_utc = ts_utc + 30 min, from a 1-minute series (R5)"
+)
 
 
 # ------------------------------------------------------------------------------ XML helpers
+
 
 def _local(tag: str) -> str:
     """Tag name without its namespace: '{urn:...}mRID' -> 'mRID'."""
@@ -146,6 +155,7 @@ def resolution_minutes(text: str) -> int:
 
 
 # ------------------------------------------------------------------------- installed units
+
 
 @dataclass(frozen=True)
 class Unit:
@@ -193,8 +203,11 @@ def parse_installed_units(xml_bytes: bytes, year: int) -> dict[str, Unit]:
     A unit without a value for ``year`` is not in the list for that year (for example a unit
     closed the year before).
     """
-    return {mrid: by_year[year] for mrid, by_year in parse_unit_periods(xml_bytes).items()
-            if year in by_year}
+    return {
+        mrid: by_year[year]
+        for mrid, by_year in parse_unit_periods(xml_bytes).items()
+        if year in by_year
+    }
 
 
 def _describe(unit: Unit) -> list:
@@ -210,21 +223,26 @@ def unit_list_changes(xml_bytes: bytes, year: int) -> dict:
     example Landivisiau, new in the 2022 list, dated from 2022-03-31 by RTE).
     """
     periods = parse_unit_periods(xml_bytes)
-    kept = {m: v for m, v in periods.items()
-            if any(u.psr in TECHNOLOGY_OF_PSR for u in v.values())}
+    kept = {m: v for m, v in periods.items() if any(u.psr in TECHNOLOGY_OF_PSR for u in v.values())}
     has_previous = any(year - 1 in v for v in kept.values())
     return {
         "previous_year_in_file": has_previous,
-        "new_in_year": sorted(_describe(v[year]) for v in kept.values()
-                              if year in v and year - 1 not in v) if has_previous else None,
-        "absent_in_year": sorted(_describe(v[year - 1]) for v in kept.values()
-                                 if year - 1 in v and year not in v),
+        "new_in_year": sorted(
+            _describe(v[year]) for v in kept.values() if year in v and year - 1 not in v
+        )
+        if has_previous
+        else None,
+        "absent_in_year": sorted(
+            _describe(v[year - 1]) for v in kept.values() if year - 1 in v and year not in v
+        ),
         "capacity_changed": sorted(
             [v[year].name, v[year].psr, v[year - 1].capacity_mw, v[year].capacity_mw]
             for v in kept.values()
-            if year in v and year - 1 in v and v[year].capacity_mw != v[year - 1].capacity_mw),
-        "zero_capacity_in_year": sorted(_describe(v[year]) for v in kept.values()
-                                        if year in v and v[year].capacity_mw == 0),
+            if year in v and year - 1 in v and v[year].capacity_mw != v[year - 1].capacity_mw
+        ),
+        "zero_capacity_in_year": sorted(
+            _describe(v[year]) for v in kept.values() if year in v and v[year].capacity_mw == 0
+        ),
     }
 
 
@@ -258,13 +276,17 @@ def capacity_coverage(units: dict[str, Unit], per_type: dict[str, float] | None)
             status = "UNRESOLVED: listed units exceed the per-type total; the sources disagree"
         else:
             status = f"listed units cover {listed / total:.0%} of the per-type total"
-        coverage[tech] = {"listed_mw": listed, "per_type_mw": total,
-                          "unlisted_mw": None if total is None else total - listed,
-                          "status": status}
+        coverage[tech] = {
+            "listed_mw": listed,
+            "per_type_mw": total,
+            "unlisted_mw": None if total is None else total - listed,
+            "status": status,
+        }
     return coverage
 
 
 # ------------------------------------------------------------------------- outage records
+
 
 @dataclass(frozen=True)
 class Block:
@@ -309,8 +331,7 @@ def curve_blocks(period, curve_type: str) -> list[Block]:
     end = parse_time(_text(period, "timeInterval/end"))
     step = timedelta(minutes=resolution_minutes(_text(period, "resolution")))
     points = sorted(
-        (int(_text(p, "position")), float(_text(p, "quantity")))
-        for p in _children(period, "Point")
+        (int(_text(p, "position")), float(_text(p, "quantity"))) for p in _children(period, "Point")
     )
     if not points:
         raise ValueError("Available_Period without points")
@@ -353,25 +374,30 @@ def parse_outage_document(xml_bytes: bytes) -> list[OutageRecord]:
             raise ValueError(f"unexpected quantity unit {unit!r}")
         curve_type = _text(series, "curveType")
         nominal = _text(series, f"{resource}.nominalP", required=False)
-        records.append(OutageRecord(
-            event_id=_text(root, "mRID"),
-            revision=int(_text(root, "revisionNumber")),
-            doc_type=doc_type,
-            status=_text(root, "docStatus/value", required=False),
-            business_type=_text(series, "businessType"),
-            # Optional: eight 2019 records (SPEM pointe, a unit not in the 2019 list) give
-            # neither type, name nor nominal power. The technology comes from the unit list
-            # anyway (step 1); when present, the type is only checked against the list.
-            psr=_text(series, f"{prefix}.pSRType.psrType", required=False),
-            production_unit_id=_text(series, f"{prefix}.mRID"),
-            production_unit_name=_text(series, f"{prefix}.name", required=False),
-            generation_unit_id=_text(series, f"{resource}.mRID", required=False),
-            generation_unit_name=_text(series, f"{resource}.name", required=False),
-            nominal_mw=None if nominal is None else float(nominal),
-            blocks=tuple(b for period in _children(series, "Available_Period")
-                         for b in curve_blocks(period, curve_type)),
-            reasons=reasons,
-        ))
+        records.append(
+            OutageRecord(
+                event_id=_text(root, "mRID"),
+                revision=int(_text(root, "revisionNumber")),
+                doc_type=doc_type,
+                status=_text(root, "docStatus/value", required=False),
+                business_type=_text(series, "businessType"),
+                # Optional: eight 2019 records (SPEM pointe, a unit not in the 2019 list) give
+                # neither type, name nor nominal power. The technology comes from the unit list
+                # anyway (step 1); when present, the type is only checked against the list.
+                psr=_text(series, f"{prefix}.pSRType.psrType", required=False),
+                production_unit_id=_text(series, f"{prefix}.mRID"),
+                production_unit_name=_text(series, f"{prefix}.name", required=False),
+                generation_unit_id=_text(series, f"{resource}.mRID", required=False),
+                generation_unit_name=_text(series, f"{resource}.name", required=False),
+                nominal_mw=None if nominal is None else float(nominal),
+                blocks=tuple(
+                    b
+                    for period in _children(series, "Available_Period")
+                    for b in curve_blocks(period, curve_type)
+                ),
+                reasons=reasons,
+            )
+        )
     return records
 
 
@@ -401,6 +427,7 @@ def _parse_xml(xml_bytes: bytes):
 
 
 # -------------------------------------------------------------------------- cleaning (step 2)
+
 
 def latest_revisions(records: list[OutageRecord]) -> tuple[list[OutageRecord], dict]:
     """Keep the latest revision of each event; drop events whose latest revision is cancelled
@@ -449,6 +476,7 @@ def latest_revisions(records: list[OutageRecord]) -> tuple[list[OutageRecord], d
 
 # ------------------------------------------------------------------- reconstruction (step 3)
 
+
 def _minute_slice(block: Block, t0: datetime, n: int) -> slice | None:
     """Indices of the minute grid [t0, t0 + n minutes) covered by ``block``, or None."""
     i0 = (block.start - t0) / MINUTE
@@ -490,7 +518,8 @@ def production_unit_availability(
                 # No safe default: P_g sets the shortfall. Stop, naming the record.
                 raise ValueError(
                     f"event {record.event_id}: generation unit {g} of listed unit "
-                    f"{unit.name} ({unit.mrid}) has no nominalP")
+                    f"{unit.name} ({unit.mrid}) has no nominalP"
+                )
             for block in record.blocks:
                 s = _minute_slice(block, t0, n)
                 if s is not None:
@@ -511,8 +540,11 @@ def nominal_mismatches(unit: Unit, records: list[OutageRecord]) -> tuple | None:
     A difference is expected for a split unit when not every machine had an outage in the
     window; for a single generation unit it means the two sources disagree on its capacity.
     """
-    nominal = {r.generation_unit_id: r.nominal_mw for r in records
-               if r.generation_unit_id and r.nominal_mw is not None}  # a missing one stops later
+    nominal = {
+        r.generation_unit_id: r.nominal_mw
+        for r in records
+        if r.generation_unit_id and r.nominal_mw is not None
+    }  # a missing one stops later
     if not nominal or abs(sum(nominal.values()) - unit.capacity_mw) <= 1.0:
         return None
     return (unit.name, unit.capacity_mw, sum(nominal.values()), len(nominal))
@@ -549,9 +581,11 @@ def reconstruct(
         listed = record.production_unit_id in units
         if listed and units[record.production_unit_id].psr not in TECHNOLOGY_OF_PSR:
             continue
-        for name, missing in (("psrType", record.psr is None),
-                              ("name", record.production_unit_name is None),
-                              ("nominalP", record.nominal_mw is None)):
+        for name, missing in (
+            ("psrType", record.psr is None),
+            ("name", record.production_unit_name is None),
+            ("nominalP", record.nominal_mw is None),
+        ):
             if missing:
                 incomplete["listed_units" if listed else "unlisted_units"][name] += 1
         if not listed:
@@ -605,12 +639,15 @@ def reconstruct(
         # EDF's Kd, but of *reported* availability (see KD_NOTE).
         "reported_availability_coefficient": {
             t: (float(frame[t].mean()) / installed[t] if installed[t] else None)
-            for t in TECHNOLOGIES},
+            for t in TECHNOLOGIES
+        },
         "events_active_by_month": events_by_month(
-            [r for rs in by_unit.values() for r in rs], units, start, end),
+            [r for rs in by_unit.values() for r in rs], units, start, end
+        ),
         "monthly_mean_mw": {
             t: {int(m): float(v) for m, v in frame[t].groupby(local_month).mean().items()}
-            for t in TECHNOLOGIES},
+            for t in TECHNOLOGIES
+        },
         "events_for_units_not_in_list": dict(sorted(absent.items())),
         "units_split_into_generation_units": sorted(split_units),
         "nominal_vs_listed_capacity_mismatches": sorted(mismatches),
@@ -619,22 +656,27 @@ def reconstruct(
         # unlisted units. A listed generation unit without nominalP stops the run instead.
         "incomplete_records": {k: dict(sorted(v.items())) for k, v in incomplete.items()},
         "declared_modulation_events_excluded": sorted(
-            {f"{r.production_unit_name} {r.event_id}" for r in excluded_modulation}),
+            {f"{r.production_unit_name} {r.event_id}" for r in excluded_modulation}
+        ),
         "exclude_declared_modulation": exclude_declared_modulation,
     }
     return frame, audit
 
 
-def events_by_month(records: list[OutageRecord], units: dict[str, Unit], start: datetime,
-                    end: datetime) -> dict:
+def events_by_month(
+    records: list[OutageRecord], units: dict[str, Unit], start: datetime, end: datetime
+) -> dict:
     """Number of outage events active at some point of each Paris month, per technology.
 
     A coverage check: a month with no events at all for a technology is suspicious (a missing
     download) rather than a month of perfect availability.
     """
     # Bins: [start, first Paris month start after it), ..., [last month start, end).
-    inner = [m.to_pydatetime() for m in pd.date_range(
-        start.astimezone(PARIS), end.astimezone(PARIS), freq="MS") if start < m < end]
+    inner = [
+        m.to_pydatetime()
+        for m in pd.date_range(start.astimezone(PARIS), end.astimezone(PARIS), freq="MS")
+        if start < m < end
+    ]
     bounds = [start, *inner, end]
     labels = [b.astimezone(PARIS).month for b in bounds[:-1]]
     counts = {t: dict.fromkeys(labels, 0) for t in TECHNOLOGIES}
@@ -648,11 +690,17 @@ def events_by_month(records: list[OutageRecord], units: dict[str, Unit], start: 
 
 def declared_modulation_events(records: list[OutageRecord], units: dict[str, Unit]) -> list[str]:
     """Listed-unit events whose reason text says modulation, as 'unit event-id' strings."""
-    return sorted({f"{r.production_unit_name} {r.event_id}" for r in records
-                   if r.production_unit_id in units and r.declared_modulation})
+    return sorted(
+        {
+            f"{r.production_unit_name} {r.event_id}"
+            for r in records
+            if r.production_unit_id in units and r.declared_modulation
+        }
+    )
 
 
 # --------------------------------------------------------------- units below 100 MW (step 5)
+
 
 def small_unit_top_up(listed_mw: float, aggregate_mw: float, factor: float) -> float:
     """Constant availability (MW) of the units missing from the per-unit list.
@@ -668,11 +716,13 @@ def small_unit_top_up(listed_mw: float, aggregate_mw: float, factor: float) -> f
     if remainder < 0:
         raise ValueError(
             f"aggregate capacity {aggregate_mw:.0f} MW is below the listed units' "
-            f"{listed_mw:.0f} MW; the capacity sources disagree")
+            f"{listed_mw:.0f} MW; the capacity sources disagree"
+        )
     return factor * remainder
 
 
 # ------------------------------------------------------------------------------------ CLI
+
 
 def _files(folder: Path, suffixes: tuple[str, ...]) -> list[Path]:
     return sorted(p for p in folder.glob("*") if p.suffix in suffixes) if folder.is_dir() else []
@@ -698,10 +748,15 @@ def download_coverage(folder: Path, year: int) -> dict:
         last_outcome[label] = request["outcome"]
         if "file" in request and not (folder / request["file"]).exists():
             missing_files[label].append(request["file"])  # listed in the manifest, not on disk
-    unconfirmed = [label for label in labels
-                   if last_outcome.get(label) != "no data" or label in missing_files]
-    return {"manifest": "read", "pages": pages, "months_not_confirmed_complete": unconfirmed,
-            "manifest_files_missing_on_disk": {k: len(v) for k, v in missing_files.items()}}
+    unconfirmed = [
+        label for label in labels if last_outcome.get(label) != "no data" or label in missing_files
+    ]
+    return {
+        "manifest": "read",
+        "pages": pages,
+        "months_not_confirmed_complete": unconfirmed,
+        "manifest_files_missing_on_disk": {k: len(v) for k, v in missing_files.items()},
+    }
 
 
 def build_year(
@@ -720,7 +775,8 @@ def build_year(
     if len(unit_files) != 1:
         raise FileNotFoundError(
             f"expected one installed_per_unit XML for {year} under {data_root}, "
-            f"found {len(unit_files)}; run the downloader first")
+            f"found {len(unit_files)}; run the downloader first"
+        )
     unit_xml = unit_files[0].read_bytes()
     units = parse_installed_units(unit_xml, year)
     type_files = _files(data_root / "installed_per_type" / str(year), (".xml",))
@@ -741,9 +797,11 @@ def build_year(
     _, other = reconstruct(units, cleaned, *window, not exclude_declared_modulation)
     audit = {
         "year": year,
-        "result_status": ("diagnostic: commissioning and decommissioning dates are not applied "
-                          "(R3), and fossil columns cover listed units only unless a sourced "
-                          "small-unit top-up is applied"),
+        "result_status": (
+            "diagnostic: commissioning and decommissioning dates are not applied "
+            "(R3), and fossil columns cover listed units only unless a sourced "
+            "small-unit top-up is applied"
+        ),
         "cleaning": cleaning,
         "download_coverage": coverage,
         "declared_modulation_events": declared_modulation_events(cleaned, units),
@@ -769,8 +827,9 @@ def build_year(
         for tech, name in CAPACITY_NAME.items():
             if (year, name) not in capacities:
                 raise ValueError(f"no sourced {name} capacity for {year}")
-            top_up[tech] = small_unit_top_up(audit["listed_installed_mw"][tech],
-                                             capacities[(year, name)], factor)
+            top_up[tech] = small_unit_top_up(
+                audit["listed_installed_mw"][tech], capacities[(year, name)], factor
+            )
             frame[tech] += top_up[tech]
         audit["small_units"] = {"factor": factor, "top_up_mw": top_up}
     return frame, audit
@@ -781,7 +840,9 @@ def _utc_text(times: pd.Series) -> pd.Series:
     return times.dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def write_outputs(frame: pd.DataFrame, audit: dict, out: Path, year: int, suffix: str) -> list[Path]:
+def write_outputs(
+    frame: pd.DataFrame, audit: dict, out: Path, year: int, suffix: str
+) -> list[Path]:
     """Write the audit and the half-hourly series; returns the paths written.
 
     Without a small-unit top-up, the fossil columns are renamed ``<tech>_listed_units``: such a
@@ -790,13 +851,15 @@ def write_outputs(frame: pd.DataFrame, audit: dict, out: Path, year: int, suffix
     writes ``availability_<year>.csv`` in the run.py format.
     """
     out.mkdir(parents=True, exist_ok=True)
-    table = frame.assign(ts_utc=_utc_text(frame["ts_utc"]),
-                         interval_end_utc=_utc_text(frame["interval_end_utc"]))
+    table = frame.assign(
+        ts_utc=_utc_text(frame["ts_utc"]), interval_end_utc=_utc_text(frame["interval_end_utc"])
+    )
     written = []
     if audit["small_units"] is None:
         path = out / f"listed_units_availability_{year}{suffix}.csv"
         table.rename(columns={t: f"{t}_listed_units" for t in CAPACITY_NAME}).to_csv(
-            path, index=False, float_format="%.3f")
+            path, index=False, float_format="%.3f"
+        )
     else:
         path = out / f"availability_{year}{suffix}.csv"
         table.to_csv(path, index=False, float_format="%.3f")
@@ -821,23 +884,37 @@ def main(argv: list[str] | None = None) -> int:
     if (args.small_units_factor is None) != (args.small_units_capacities is None):
         ap.error("--small-units-factor and --small-units-capacities go together")
     try:
-        capacities = (load_capacities(args.small_units_capacities)
-                      if args.small_units_capacities else None)
-        frame, audit = build_year(args.year, args.data_root, args.exclude_declared_modulation,
-                                  capacities, args.small_units_factor)
+        capacities = (
+            load_capacities(args.small_units_capacities) if args.small_units_capacities else None
+        )
+        frame, audit = build_year(
+            args.year,
+            args.data_root,
+            args.exclude_declared_modulation,
+            capacities,
+            args.small_units_factor,
+        )
     except (FileNotFoundError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     suffix = "_no_modulation" if args.exclude_declared_modulation else ""
     written = write_outputs(frame, audit, args.out, args.year, suffix)
     coefficient = audit["reported_availability_coefficient"]["nucleaire"]
-    unconfirmed = {d: c["months_not_confirmed_complete"]
-                   for d, c in audit["download_coverage"].items()
-                   if c["months_not_confirmed_complete"]}
+    unconfirmed = {
+        d: c["months_not_confirmed_complete"]
+        for d, c in audit["download_coverage"].items()
+        if c["months_not_confirmed_complete"]
+    }
     print(f"wrote {', '.join(str(p) for p in written)}")
     print(f"nuclear reported availability coefficient {coefficient:.3f} ({audit['definition']})")
-    print("small-unit top-up: " + ("applied" if audit["small_units"] else
-                                   "NOT applied (fossil columns cover listed units only)"))
+    print(
+        "small-unit top-up: "
+        + (
+            "applied"
+            if audit["small_units"]
+            else "NOT applied (fossil columns cover listed units only)"
+        )
+    )
     if unconfirmed:
         print(f"WARNING: months not confirmed complete in the download: {unconfirmed}")
     return 0

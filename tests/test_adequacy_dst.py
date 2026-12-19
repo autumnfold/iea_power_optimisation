@@ -36,7 +36,9 @@ def loaded_values(df, ts):
 # ------------------------------------------------------------------------- spring
 
 
-def test_spring_2022_copies_of_the_following_rows_are_removed_and_listed(tmp_path, odre_frame, write_csv):
+def test_spring_2022_copies_of_the_following_rows_are_removed_and_listed(
+    tmp_path, odre_frame, write_csv
+):
     frame = odre_frame(2022, seed=3, spring_fill="next")
     df, audit = write_and_load(tmp_path, write_csv, frame, 2022)
     removed = {e["heure"]: e for e in audit["nonexistent_label_rows"]}
@@ -49,9 +51,11 @@ def test_spring_2022_copies_of_the_following_rows_are_removed_and_listed(tmp_pat
     assert (df["month"] == 3).sum() == 1486
     # The genuine 03:00 and 03:30 rows keep their measurements and their instants.
     assert loaded_values(df, "2022-03-27 01:00") == pytest.approx(
-        values(frame, "2022-03-27", "03:00"), abs=1e-3)
+        values(frame, "2022-03-27", "03:00"), abs=1e-3
+    )
     assert loaded_values(df, "2022-03-27 01:30") == pytest.approx(
-        values(frame, "2022-03-27", "03:30"), abs=1e-3)
+        values(frame, "2022-03-27", "03:30"), abs=1e-3
+    )
 
 
 def test_spring_2019_case_the_0230_row_copies_the_preceding_row(tmp_path, odre_frame, write_csv):
@@ -59,7 +63,9 @@ def test_spring_2019_case_the_0230_row_copies_the_preceding_row(tmp_path, odre_f
     # the 03:30 row it shares an instant with. It is still removed: its label is impossible,
     # and it is identical to a genuine row of the same night.
     frame = odre_frame(2019, seed=4, spring_fill="mixed_2019")
-    assert not np.allclose(values(frame, "2019-03-31", "02:30"), values(frame, "2019-03-31", "03:30"))
+    assert not np.allclose(
+        values(frame, "2019-03-31", "02:30"), values(frame, "2019-03-31", "03:30")
+    )
     df, audit = write_and_load(tmp_path, write_csv, frame, 2019)
     removed = {e["heure"]: e for e in audit["nonexistent_label_rows"]}
     assert removed["02:30"]["shares_instant_with"] == ["03:30"]
@@ -67,9 +73,11 @@ def test_spring_2019_case_the_0230_row_copies_the_preceding_row(tmp_path, odre_f
     assert removed["02:00"]["identical_to"] == ["03:00"]
     # The instant 01:30 UTC keeps the genuine 03:30 measurement, not the copy.
     assert loaded_values(df, "2019-03-31 01:30") == pytest.approx(
-        values(frame, "2019-03-31", "03:30"), abs=1e-3)
+        values(frame, "2019-03-31", "03:30"), abs=1e-3
+    )
     assert removed["02:30"]["consommation_mw"] == pytest.approx(
-        frame.at[at(frame, "2019-03-31", "01:30"), "consommation"], abs=1e-3)
+        frame.at[at(frame, "2019-03-31", "01:30"), "consommation"], abs=1e-3
+    )
 
 
 # ------------------------------------------------------------------------- autumn
@@ -80,10 +88,13 @@ def test_autumn_rows_are_kept_unchanged_flagged_and_the_gap_listed(tmp_path, odr
     df, audit = write_and_load(tmp_path, write_csv, frame, 2019)
     flagged = df[df["dst_pass_uncertain"]]
     # Kept at ODRE's timestamps (second pass, 01:00 and 01:30 UTC), values unchanged.
-    assert list(flagged["ts_utc"]) == [pd.Timestamp("2019-10-27 01:00", tz=UTC),
-                                       pd.Timestamp("2019-10-27 01:30", tz=UTC)]
+    assert list(flagged["ts_utc"]) == [
+        pd.Timestamp("2019-10-27 01:00", tz=UTC),
+        pd.Timestamp("2019-10-27 01:30", tz=UTC),
+    ]
     assert loaded_values(df, "2019-10-27 01:00") == pytest.approx(
-        values(frame, "2019-10-27", "02:00"), abs=1e-3)
+        values(frame, "2019-10-27", "02:00"), abs=1e-3
+    )
     entries = {e["heure"]: e for e in audit["retained_pass_uncertain"]}
     assert entries["02:00"]["odre_timestamp"] == "second (winter-time) pass"
     # D29: the first-pass hypothesis is withdrawn; the note keeps the uncertainty on record.
@@ -103,9 +114,13 @@ def test_2022_autumn_rows_carry_no_pass_note(tmp_path, odre_frame, write_csv):
 def test_both_autumn_passes_present_needs_no_flag(tmp_path, odre_frame, write_csv):
     # A complete file (both passes, distinct timestamps) has no gap and no uncertainty.
     frame = odre_frame(2019, seed=7)
-    first_pass = frame.loc[(frame["date"] == "2019-10-27") & frame["heure"].isin(["02:00", "02:30"])].copy()
+    first_pass = frame.loc[
+        (frame["date"] == "2019-10-27") & frame["heure"].isin(["02:00", "02:30"])
+    ].copy()
     first_pass["date_heure"] = ["2019-10-27T02:00:00+02:00", "2019-10-27T02:30:00+02:00"]
-    df, audit = write_and_load(tmp_path, write_csv, pd.concat([frame, first_pass], ignore_index=True), 2019)
+    df, audit = write_and_load(
+        tmp_path, write_csv, pd.concat([frame, first_pass], ignore_index=True), 2019
+    )
     assert audit["missing_half_hours"] == []
     assert not df["dst_pass_uncertain"].any()
 
@@ -120,7 +135,9 @@ def test_unexpected_missing_half_hour_is_rejected(tmp_path, odre_frame, write_cs
         write_and_load(tmp_path, write_csv, frame, 2019)
 
 
-def test_extra_missing_half_hour_inside_the_repeated_hour_is_rejected(tmp_path, odre_frame, write_csv):
+def test_extra_missing_half_hour_inside_the_repeated_hour_is_rejected(
+    tmp_path, odre_frame, write_csv
+):
     # Only one missing instant per repeated label measured once is tolerated.
     frame = odre_frame(2019, seed=9)
     frame = frame.drop(index=at(frame, "2019-10-27", "02:30"))
@@ -173,8 +190,13 @@ def test_as_published_mode_differs_only_by_the_spring_rows(tmp_path, odre_frame,
     assert {e["action"] for e in audit["nonexistent_label_rows"]} == {"kept (as published)"}
     # Every other check still applies in this mode.
     with pytest.raises(ValueError, match="missing half-hours"):
-        write_and_load(tmp_path, write_csv, frame.drop(index=at(frame, "2019-06-15", "12:00")),
-                       2019, apply_dst_policy=False)
+        write_and_load(
+            tmp_path,
+            write_csv,
+            frame.drop(index=at(frame, "2019-06-15", "12:00")),
+            2019,
+            apply_dst_policy=False,
+        )
 
 
 def test_source_file_is_never_modified(tmp_path, odre_frame, write_csv):
@@ -186,8 +208,12 @@ def test_source_file_is_never_modified(tmp_path, odre_frame, write_csv):
     assert hashlib.sha256(path.read_bytes()).hexdigest() == before
 
 
-def test_audit_rows_list_every_removed_flagged_and_missing_observation(tmp_path, odre_frame, write_csv):
-    _, audit = write_and_load(tmp_path, write_csv, odre_frame(2019, seed=16, spring_fill="mixed_2019"), 2019)
+def test_audit_rows_list_every_removed_flagged_and_missing_observation(
+    tmp_path, odre_frame, write_csv
+):
+    _, audit = write_and_load(
+        tmp_path, write_csv, odre_frame(2019, seed=16, spring_fill="mixed_2019"), 2019
+    )
     statuses = [r["status"] for r in audit_rows(audit, 2019)]
     assert statuses.count("removed_nonexistent_label") == 2
     assert statuses.count("retained_dst_pass_uncertain") == 2

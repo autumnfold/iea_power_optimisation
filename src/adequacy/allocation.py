@@ -83,7 +83,7 @@ def min_shortfall_lp(
     if peak:
         c[-1] = 1.0
     else:
-        c[k * n:k * n + n] = dt
+        c[k * n : k * n + n] = dt
 
     eye = sparse.identity(n, format="csr")
     blocks = [eye] * (k + 1)  # one identity per resource, then one for s
@@ -95,24 +95,24 @@ def min_shortfall_lp(
     for r, (_, budget) in enumerate(resources):
         if np.isfinite(budget):
             row = np.zeros(n_var)
-            row[r * n:(r + 1) * n] = dt
+            row[r * n : (r + 1) * n] = dt
             ub_rows.append(sparse.csr_matrix(row))
             b_ub.append(budget)
     if peak:
         # s_t - z <= 0 for every t.
-        ub_rows.append(sparse.hstack(
-            [sparse.csr_matrix((n, k * n)), eye, -np.ones((n, 1))], format="csr"))
+        ub_rows.append(
+            sparse.hstack([sparse.csr_matrix((n, k * n)), eye, -np.ones((n, 1))], format="csr")
+        )
         b_ub.extend([0.0] * n)
     a_ub = sparse.vstack(ub_rows, format="csr") if ub_rows else None
 
     bounds = [(0.0, cap if np.isfinite(cap) else None) for cap, _ in resources for _ in range(n)]
     bounds += [(0.0, None)] * (n + int(peak))
-    res = linprog(c, A_ub=a_ub, b_ub=b_ub or None, A_eq=a_eq, b_eq=D,
-                  bounds=bounds, method="highs")
+    res = linprog(c, A_ub=a_ub, b_ub=b_ub or None, A_eq=a_eq, b_eq=D, bounds=bounds, method="highs")
     if res.status != 0:
         raise RuntimeError(f"LP not solved to optimality: {res.message}")
     # HiGHS can return values like -1e-12 for a variable at its zero bound.
-    return np.maximum(res.x[k * n:k * n + n], 0.0)
+    return np.maximum(res.x[k * n : k * n + n], 0.0)
 
 
 def shortfall_metrics(shortfall: np.ndarray, dt: float = DT_H) -> dict:

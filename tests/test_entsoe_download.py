@@ -15,8 +15,10 @@ TOKEN = "SECRET-TOKEN-123"
 
 
 def ack(text):
-    return (f'<?xml version="1.0"?><Acknowledgement_MarketDocument><Reason><code>999</code>'
-            f"<text>{text}</text></Reason></Acknowledgement_MarketDocument>").encode()
+    return (
+        f'<?xml version="1.0"?><Acknowledgement_MarketDocument><Reason><code>999</code>'
+        f"<text>{text}</text></Reason></Acknowledgement_MarketDocument>"
+    ).encode()
 
 
 def a_zip():
@@ -80,10 +82,16 @@ def test_single_request_saves_raw_xml_and_a_manifest_without_the_token(repo):
 
 def test_outages_are_paged_until_no_matching_data(repo):
     # January: two pages, then the end signal; the other 11 months: no data at all.
-    answers = [(200, a_zip()), (200, a_zip()), (200, ack("No matching data found for Data item ..."))]
+    answers = [
+        (200, a_zip()),
+        (200, a_zip()),
+        (200, ack("No matching data found for Data item ...")),
+    ]
     answers += [(200, ack("No matching data found"))] * 11
     api = FakeAPI(answers)
-    manifest = ed.download("outages_generation", 2022, repo / "data" / "entsoe", TOKEN, get=api, sleep=no_sleep)
+    manifest = ed.download(
+        "outages_generation", 2022, repo / "data" / "entsoe", TOKEN, get=api, sleep=no_sleep
+    )
     assert "offset=0" in api.urls[0]
     assert "offset=100" in api.urls[1]
     assert "offset=200" in api.urls[2]
@@ -91,7 +99,9 @@ def test_outages_are_paged_until_no_matching_data(repo):
     assert "biddingZone_Domain=10YFR-RTE------C" in api.urls[0]
     folder = repo / "data" / "entsoe" / "outages_generation" / "2022"
     assert sorted(p.name for p in folder.glob("*.zip")) == [
-        "outages_generation_202201_offset0000.zip", "outages_generation_202201_offset0100.zip"]
+        "outages_generation_202201_offset0000.zip",
+        "outages_generation_202201_offset0100.zip",
+    ]
     assert [e["outcome"] for e in manifest["requests"]].count("saved") == 2
 
 
@@ -117,15 +127,20 @@ def test_rejected_token_gives_an_actionable_message_without_the_token(repo):
 
 
 def test_refusal_reason_is_reported_and_redacted(repo):
-    api = FakeAPI([(400, ack(f"The amount of requested data exceeds allowed limit (token {TOKEN})"))])
+    api = FakeAPI(
+        [(400, ack(f"The amount of requested data exceeds allowed limit (token {TOKEN})"))]
+    )
     with pytest.raises(ed.DownloadError, match="exceeds allowed limit") as error:
-        ed.download("installed_per_unit", 2019, repo / "data" / "entsoe", TOKEN, get=api, sleep=no_sleep)
+        ed.download(
+            "installed_per_unit", 2019, repo / "data" / "entsoe", TOKEN, get=api, sleep=no_sleep
+        )
     assert TOKEN not in str(error.value)
 
 
 def test_network_error_message_never_contains_the_token(repo):
     def broken(url, timeout):
         raise ed.urllib.error.URLError(f"connection refused for {url}")
+
     with pytest.raises(ed.DownloadError, match="could not reach") as error:
         ed.download("load", 2019, repo / "data" / "entsoe", TOKEN, get=broken, sleep=no_sleep)
     assert TOKEN not in str(error.value)

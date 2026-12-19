@@ -53,28 +53,31 @@ API_URL = "https://web-api.tp.entsoe.eu/api"
 FRANCE = "10YFR-RTE------C"
 PARIS = ZoneInfo("Europe/Paris")
 TOKEN_VARIABLE = "ENTSOE_API_KEY"
-PAGE_SIZE = 100       # documents per page for the outage data items (offset step)
-MAX_OFFSET = 4800     # the API refuses larger offsets: beyond it, smaller periods are needed
+PAGE_SIZE = 100  # documents per page for the outage data items (offset step)
+MAX_OFFSET = 4800  # the API refuses larger offsets: beyond it, smaller periods are needed
 TIMEOUT_S = 120
-RETRIES = 3           # for HTTP 429 (rate limit) and 5xx (server) answers
+RETRIES = 3  # for HTTP 429 (rate limit) and 5xx (server) answers
 RETRY_WAIT_S = 30
-PAUSE_S = 0.5         # pause between requests, well under the API's rate limit
+PAUSE_S = 0.5  # pause between requests, well under the API's rate limit
 DATA_ROOT = Path("data")
 
 
 @dataclass(frozen=True)
 class Dataset:
-    params: dict          # fixed query parameters, without period, offset or token
-    monthly_pages: bool   # True: one request per month, paged with ``offset``
+    params: dict  # fixed query parameters, without period, offset or token
+    monthly_pages: bool  # True: one request per month, paged with ``offset``
 
 
 DATASETS = {
-    "load": Dataset({"documentType": "A65", "processType": "A16",
-                     "outBiddingZone_Domain": FRANCE}, False),
-    "installed_per_type": Dataset({"documentType": "A68", "processType": "A33",
-                                   "in_Domain": FRANCE}, False),
-    "installed_per_unit": Dataset({"documentType": "A71", "processType": "A33",
-                                   "in_Domain": FRANCE}, False),
+    "load": Dataset(
+        {"documentType": "A65", "processType": "A16", "outBiddingZone_Domain": FRANCE}, False
+    ),
+    "installed_per_type": Dataset(
+        {"documentType": "A68", "processType": "A33", "in_Domain": FRANCE}, False
+    ),
+    "installed_per_unit": Dataset(
+        {"documentType": "A71", "processType": "A33", "in_Domain": FRANCE}, False
+    ),
     "outages_generation": Dataset({"documentType": "A80", "biddingZone_Domain": FRANCE}, True),
     "outages_production": Dataset({"documentType": "A77", "biddingZone_Domain": FRANCE}, True),
 }
@@ -86,12 +89,14 @@ class DownloadError(Exception):
 
 # ----------------------------------------------------------------------- small helpers
 
+
 def read_token() -> str:
     token = os.environ.get(TOKEN_VARIABLE, "").strip()
     if not token:
         raise DownloadError(
             f"{TOKEN_VARIABLE} is not set. Generate a token under 'My Account' on the "
-            f"Transparency Platform, then run:  read -s {TOKEN_VARIABLE} && export {TOKEN_VARIABLE}")
+            f"Transparency Platform, then run:  read -s {TOKEN_VARIABLE} && export {TOKEN_VARIABLE}"
+        )
     return token
 
 
@@ -112,11 +117,22 @@ def paris_month_start(year: int, month: int) -> datetime:
 def periods(year: int, monthly: bool) -> list[tuple[str, str, str]]:
     """(label, periodStart, periodEnd) covering the Paris calendar year, in UTC."""
     if not monthly:
-        return [(str(year), utc_stamp(paris_month_start(year, 1)),
-                 utc_stamp(paris_month_start(year, 13)))]
+        return [
+            (
+                str(year),
+                utc_stamp(paris_month_start(year, 1)),
+                utc_stamp(paris_month_start(year, 13)),
+            )
+        ]
     # Month boundaries are Paris midnights, so a summer month starts at 22:00 UTC.
-    return [(f"{year}{m:02d}", utc_stamp(paris_month_start(year, m)),
-             utc_stamp(paris_month_start(year, m + 1))) for m in range(1, 13)]
+    return [
+        (
+            f"{year}{m:02d}",
+            utc_stamp(paris_month_start(year, m)),
+            utc_stamp(paris_month_start(year, m + 1)),
+        )
+        for m in range(1, 13)
+    ]
 
 
 def checked_out_dir(out: Path) -> Path:
@@ -124,11 +140,14 @@ def checked_out_dir(out: Path) -> Path:
     root = DATA_ROOT.resolve()
     target = out.resolve()
     if target != root and root not in target.parents:
-        raise DownloadError(f"refusing to write to {out}: raw ENTSO-E files must go under data/ "
-                            "(gitignored). Run from the repository root.")
+        raise DownloadError(
+            f"refusing to write to {out}: raw ENTSO-E files must go under data/ "
+            "(gitignored). Run from the repository root."
+        )
     gitignore = Path(".gitignore")
-    if not gitignore.exists() or not any(line.strip().strip("/") == "data"
-                                         for line in gitignore.read_text().splitlines()):
+    if not gitignore.exists() or not any(
+        line.strip().strip("/") == "data" for line in gitignore.read_text().splitlines()
+    ):
         raise DownloadError("data/ is not listed in .gitignore here: run from the repository root.")
     return target
 
@@ -144,7 +163,9 @@ def acknowledgement_reason(body: bytes) -> str | None:
 
 def http_get(url: str, timeout: float) -> tuple[int, bytes]:
     """GET ``url``; returns (HTTP status, body). Network failures raise urllib.error.URLError."""
-    request = urllib.request.Request(url, headers={"User-Agent": "iea-power-optimisation-entsoe-download"})
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "iea-power-optimisation-entsoe-download"}
+    )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.status, response.read()
@@ -153,6 +174,7 @@ def http_get(url: str, timeout: float) -> tuple[int, bytes]:
 
 
 # --------------------------------------------------------------------------- download
+
 
 def fetch(params: dict, token: str, get=None, sleep=None) -> tuple[str, bytes | str]:
     """One request. Returns ("data", body), ("no_data", reason).
@@ -166,23 +188,30 @@ def fetch(params: dict, token: str, get=None, sleep=None) -> tuple[str, bytes | 
             status, body = get(url, TIMEOUT_S)
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             # str(error) can contain the URL, and so the token: redact it.
-            raise DownloadError(f"could not reach the ENTSO-E API ({redact(str(error), token)}). "
-                                "Check your internet connection and try again.") from None
+            raise DownloadError(
+                f"could not reach the ENTSO-E API ({redact(str(error), token)}). "
+                "Check your internet connection and try again."
+            ) from None
         reason = acknowledgement_reason(body)
         if status in (429, 500, 502, 503, 504):
             if attempt < RETRIES:
                 sleep(RETRY_WAIT_S * attempt)  # rate limit or server trouble: wait, then retry
                 continue
-            raise DownloadError(f"ENTSO-E kept answering HTTP {status} after {RETRIES} attempts; "
-                                "wait a few minutes and run again (finished files are kept).")
+            raise DownloadError(
+                f"ENTSO-E kept answering HTTP {status} after {RETRIES} attempts; "
+                "wait a few minutes and run again (finished files are kept)."
+            )
         if status in (401, 403):
             raise DownloadError(
                 f"ENTSO-E rejected the token (HTTP {status}). Check that RESTful API access was "
-                f"granted and that {TOKEN_VARIABLE} holds the token from 'My Account'.")
+                f"granted and that {TOKEN_VARIABLE} holds the token from 'My Account'."
+            )
         if reason is not None and "No matching data found" in reason:
             return "no_data", redact(reason, token)
         if reason is not None:
-            raise DownloadError(f"ENTSO-E refused the request (HTTP {status}): {redact(reason, token)}")
+            raise DownloadError(
+                f"ENTSO-E refused the request (HTTP {status}): {redact(reason, token)}"
+            )
         if status != 200:
             raise DownloadError(f"unexpected HTTP {status} from ENTSO-E for {describe(params)}")
         return "data", body
@@ -201,8 +230,9 @@ def extension(body: bytes) -> str:
     raise DownloadError("ENTSO-E returned neither XML nor ZIP; nothing was saved.")
 
 
-def download(dataset: str, year: int, out_root: Path, token: str, force: bool = False,
-             get=None, sleep=None) -> dict:
+def download(
+    dataset: str, year: int, out_root: Path, token: str, force: bool = False, get=None, sleep=None
+) -> dict:
     """Download one dataset for one Paris calendar year; returns (and writes) its manifest."""
     sleep = sleep or time.sleep
     spec = DATASETS[dataset]
@@ -218,7 +248,9 @@ def download(dataset: str, year: int, out_root: Path, token: str, force: bool = 
             stem = f"{dataset}_{label}" + (f"_offset{offset:04d}" if offset is not None else "")
             existing = sorted(folder.glob(stem + ".*"))
             if existing and not force:
-                entries.append({**params, "outcome": "kept existing file", "file": existing[0].name})
+                entries.append(
+                    {**params, "outcome": "kept existing file", "file": existing[0].name}
+                )
                 continue
             outcome, payload = fetch(params, token, get=get, sleep=sleep)
             sleep(PAUSE_S)
@@ -227,22 +259,36 @@ def download(dataset: str, year: int, out_root: Path, token: str, force: bool = 
                 break  # past the last page (or nothing at all for this period)
             path = folder / f"{stem}.{extension(payload)}"
             path.write_bytes(payload)
-            entries.append({**params, "outcome": "saved", "file": path.name, "bytes": len(payload),
-                            "sha256": hashlib.sha256(payload).hexdigest()})
+            entries.append(
+                {
+                    **params,
+                    "outcome": "saved",
+                    "file": path.name,
+                    "bytes": len(payload),
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                }
+            )
         else:
             if spec.monthly_pages:
                 raise DownloadError(
                     f"{dataset} {label}: more than {MAX_OFFSET + PAGE_SIZE} documents in one month; "
-                    "the period must be split further. Tell Browser Claude; files so far are kept.")
-    manifest = {"dataset": dataset, "year": year, "api": API_URL,
-                "downloaded_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
-                "requests": entries}
+                    "the period must be split further. Tell Browser Claude; files so far are kept."
+                )
+    manifest = {
+        "dataset": dataset,
+        "year": year,
+        "api": API_URL,
+        "downloaded_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        "requests": entries,
+    }
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2))
     return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("dataset", choices=[*DATASETS, "all"])
     parser.add_argument("--year", type=int, action="append", required=True)
     parser.add_argument("--out", type=Path, default=DATA_ROOT / "entsoe")
@@ -255,8 +301,10 @@ def main(argv: list[str] | None = None) -> int:
             for year in args.year:
                 m = download(dataset, year, args.out, token, force=args.force)
                 saved = sum(e["outcome"] == "saved" for e in m["requests"])
-                print(f"{dataset} {year}: {saved} file(s) saved, {len(m['requests'])} request(s); "
-                      f"see {args.out / dataset / str(year) / 'manifest.json'}")
+                print(
+                    f"{dataset} {year}: {saved} file(s) saved, {len(m['requests'])} request(s); "
+                    f"see {args.out / dataset / str(year) / 'manifest.json'}"
+                )
     except DownloadError as error:
         print(f"error: {redact(str(error), token)}", file=sys.stderr)
         return 1

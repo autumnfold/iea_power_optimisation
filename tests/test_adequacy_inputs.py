@@ -17,13 +17,21 @@ from src.adequacy.inputs import (
 )
 
 
-def test_baseline_net_demand_equals_what_conventional_lakes_and_imports_supplied(make_balanced_year):
+def test_baseline_net_demand_equals_what_conventional_lakes_and_imports_supplied(
+    make_balanced_year,
+):
     # From the balance C = sum of generation + pompage + ech, the baseline net demand
     # must equal nuclear + fossil + lakes + net imports. This checks every sign at once.
     df = make_balanced_year(2019, days=3, seed=2)
     ds = demand_side(df)
-    supplied = df["nucleaire"] + df["gaz"] + df["charbon"] + df["fioul"] + df["hydraulique_lacs"] \
+    supplied = (
+        df["nucleaire"]
+        + df["gaz"]
+        + df["charbon"]
+        + df["fioul"]
+        + df["hydraulique_lacs"]
         + df["ech_physiques"]
+    )
     assert ds["net_demand_baseline"].to_numpy() == pytest.approx(supplied.to_numpy())
 
 
@@ -34,12 +42,15 @@ def test_flexible_net_demand_removes_observed_ps_generation_exactly_once(make_ba
     assert ds["pumping"].to_numpy() == pytest.approx(-df["pompage"].to_numpy())
     # N_flex = N_base + g_obs: historical generation is replaced, not added on top.
     assert (ds["net_demand_flexible"] - ds["net_demand_baseline"]).to_numpy() == pytest.approx(
-        df["hydraulique_step_turbinage"].to_numpy())
+        df["hydraulique_step_turbinage"].to_numpy()
+    )
 
 
 def test_monthly_budgets_convert_mw_to_mwh(make_year):
     # Two January days at 100 MW of lake output: 96 half-hours * 100 MW * 0.5 h = 4800 MWh.
-    df = make_year(2019, days=2, values={"hydraulique_lacs": 100.0, "hydraulique_step_turbinage": 10.0})
+    df = make_year(
+        2019, days=2, values={"hydraulique_lacs": 100.0, "hydraulique_step_turbinage": 10.0}
+    )
     budgets = monthly_budgets(demand_side(df))
     assert budgets.at[1, "lake_budget_mwh"] == pytest.approx(4800.0)
     assert budgets.at[1, "ps_budget_mwh"] == pytest.approx(480.0)
@@ -70,7 +81,9 @@ def test_observed_fossil_max_sums_each_technology_maximum(make_year):
 def test_monthly_mean_aggregation():
     df = pd.DataFrame({"month": [1, 1, 2, 2], "day": ["a", "b", "c", "c"]})
     total = pd.Series([10.0, 20.0, 30.0, 50.0])
-    assert aggregate_availability(total, df, "monthly_mean").to_dict() == pytest.approx({1: 15.0, 2: 40.0})
+    assert aggregate_availability(total, df, "monthly_mean").to_dict() == pytest.approx(
+        {1: 15.0, 2: 40.0}
+    )
 
 
 def test_lowest_daily_mean_sums_technologies_before_aggregating():
@@ -95,9 +108,8 @@ def test_lowest_daily_mean_uses_each_days_own_number_of_half_hours():
 def test_load_capacities_skips_unsourced_rows_and_requires_sources(tmp_path):
     path = tmp_path / "capacities.csv"
     path.write_text(
-        "year,technology,capacity_mw,source\n"
-        "2019,lakes,9000,Example source p. 1\n"
-        "2022,lakes,,\n")
+        "year,technology,capacity_mw,source\n2019,lakes,9000,Example source p. 1\n2022,lakes,,\n"
+    )
     assert load_capacities(path) == {(2019, "lakes"): pytest.approx(9000.0)}
     path.write_text("year,technology,capacity_mw,source\n2019,gas,12000,\n")
     with pytest.raises(ValueError, match="no source"):
@@ -108,17 +120,21 @@ def test_load_capacities_skips_unsourced_rows_and_requires_sources(tmp_path):
 
 
 def test_hydro_capacity_proxy_is_labelled_lower_bound(make_year):
-    years = {2019: make_year(2019, 1, {"hydraulique_lacs": 5_000.0}),
-             2022: make_year(2022, 1, {"hydraulique_lacs": 6_000.0})}
+    years = {
+        2019: make_year(2019, 1, {"hydraulique_lacs": 5_000.0}),
+        2022: make_year(2022, 1, {"hydraulique_lacs": 6_000.0}),
+    }
     proxy = hydro_capacity({}, years, "lakes", "hydraulique_lacs")
     assert proxy[2019]["mw"] == pytest.approx(6_000.0)  # highest over BOTH years
     assert proxy[2022]["mw"] == pytest.approx(6_000.0)
     assert "lower bound" in proxy[2019]["basis"]
     # Only one year sourced: still the proxy, so both years use the same basis.
-    assert hydro_capacity({(2019, "lakes"): 9_000.0}, years, "lakes", "hydraulique_lacs")[2019]["mw"] \
-        == pytest.approx(6_000.0)
-    sourced = hydro_capacity({(2019, "lakes"): 9_000.0, (2022, "lakes"): 9_100.0},
-                             years, "lakes", "hydraulique_lacs")
+    assert hydro_capacity({(2019, "lakes"): 9_000.0}, years, "lakes", "hydraulique_lacs")[2019][
+        "mw"
+    ] == pytest.approx(6_000.0)
+    sourced = hydro_capacity(
+        {(2019, "lakes"): 9_000.0, (2022, "lakes"): 9_100.0}, years, "lakes", "hydraulique_lacs"
+    )
     assert sourced[2022]["mw"] == pytest.approx(9_100.0)
     assert sourced[2022]["basis"] == "installed capacity (sourced)"
 
@@ -133,8 +149,15 @@ def test_installed_fossil_needs_all_three_technologies():
 def test_align_availability_matches_on_utc_interval(make_year):
     df = make_year(2019, days=1)
     df = pd.concat([df, df.iloc[[5]]], ignore_index=True)  # a duplicated eCO2mix label
-    avail = pd.DataFrame({"ts_utc": df["ts_utc"].iloc[:48], "nucleaire": np.arange(48.0),
-                          "gaz": 1.0, "charbon": 0.0, "fioul": 0.0})
+    avail = pd.DataFrame(
+        {
+            "ts_utc": df["ts_utc"].iloc[:48],
+            "nucleaire": np.arange(48.0),
+            "gaz": 1.0,
+            "charbon": 0.0,
+            "fioul": 0.0,
+        }
+    )
     aligned = align_availability(avail, df)
     assert aligned["nucleaire"].iloc[48] == pytest.approx(5.0)  # same instant, same value
     with pytest.raises(ValueError, match="missing"):

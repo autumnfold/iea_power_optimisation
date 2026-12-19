@@ -38,10 +38,12 @@ def max_flow_useful_hydro(deficit, lake, ps):
     dt*sum min(D, K_L + K_T)}. Used only as an independent reference for the LP.
     """
     (k_l, e_l), (k_t, e_t) = lake, ps
-    return min(e_l + e_t,
-               e_l + DT * np.minimum(deficit, k_t).sum(),
-               e_t + DT * np.minimum(deficit, k_l).sum(),
-               DT * np.minimum(deficit, k_l + k_t).sum())
+    return min(
+        e_l + e_t,
+        e_l + DT * np.minimum(deficit, k_t).sum(),
+        e_t + DT * np.minimum(deficit, k_l).sum(),
+        DT * np.minimum(deficit, k_l + k_t).sum(),
+    )
 
 
 def test_hand_example_budget_binds():
@@ -87,7 +89,8 @@ def test_unmet_energy_matches_closed_form():
     for deficit, cap, budget in random_cases(seed=12, count=300):
         lake, _ = water_fill(deficit, cap, budget, DT)
         assert DT * (deficit - lake).sum() == pytest.approx(
-            closed_form_unmet(deficit, cap, budget), abs=1e-8)
+            closed_form_unmet(deficit, cap, budget), abs=1e-8
+        )
 
 
 def test_water_fill_minimises_unmet_energy_like_an_independent_lp():

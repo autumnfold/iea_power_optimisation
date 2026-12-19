@@ -25,23 +25,45 @@ def stamp(t: datetime) -> str:
 
 
 def outage_xml(
-    event="EV1", revision=1, doc_type="A80", status=None, unit="PU1", unit_name="UNIT 1",
-    psr="B14", gen="GU1", gen_name="UNIT 1 G", nominal=1000.0, start=T0,
-    end=T0 + timedelta(hours=2), points=((1, 0.0),), resolution="PT1M", curve="A03",
+    event="EV1",
+    revision=1,
+    doc_type="A80",
+    status=None,
+    unit="PU1",
+    unit_name="UNIT 1",
+    psr="B14",
+    gen="GU1",
+    gen_name="UNIT 1 G",
+    nominal=1000.0,
+    start=T0,
+    end=T0 + timedelta(hours=2),
+    points=((1, 0.0),),
+    resolution="PT1M",
+    curve="A03",
     reason=("B18", ""),
 ) -> bytes:
     """One Unavailability_MarketDocument with one TimeSeries and one Available_Period."""
     status_xml = f"<docStatus><value>{status}</value></docStatus>" if status else ""
-    resource = (f"<production_RegisteredResource.pSRType.powerSystemResources.mRID>{gen}"
-                "</production_RegisteredResource.pSRType.powerSystemResources.mRID>"
-                f"<production_RegisteredResource.pSRType.powerSystemResources.name>{gen_name}"
-                "</production_RegisteredResource.pSRType.powerSystemResources.name>"
-                if gen else "")
-    psr_xml = (f"<production_RegisteredResource.pSRType.psrType>{psr}"
-               "</production_RegisteredResource.pSRType.psrType>" if psr else "")
-    point_xml = "".join(f"<Point><position>{p}</position><quantity>{q}</quantity></Point>"
-                        for p, q in points)
-    reason_xml = f"<Reason><code>{reason[0]}</code><text>{reason[1]}</text></Reason>" if reason else ""
+    resource = (
+        f"<production_RegisteredResource.pSRType.powerSystemResources.mRID>{gen}"
+        "</production_RegisteredResource.pSRType.powerSystemResources.mRID>"
+        f"<production_RegisteredResource.pSRType.powerSystemResources.name>{gen_name}"
+        "</production_RegisteredResource.pSRType.powerSystemResources.name>"
+        if gen
+        else ""
+    )
+    psr_xml = (
+        f"<production_RegisteredResource.pSRType.psrType>{psr}"
+        "</production_RegisteredResource.pSRType.psrType>"
+        if psr
+        else ""
+    )
+    point_xml = "".join(
+        f"<Point><position>{p}</position><quantity>{q}</quantity></Point>" for p, q in points
+    )
+    reason_xml = (
+        f"<Reason><code>{reason[0]}</code><text>{reason[1]}</text></Reason>" if reason else ""
+    )
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Unavailability_MarketDocument xmlns="{OUTAGE_NS}">
   <mRID>{event}</mRID><revisionNumber>{revision}</revisionNumber><type>{doc_type}</type>
@@ -70,13 +92,18 @@ def units_xml(rows) -> bytes:
         period_xml = "".join(
             f"<Period><timeInterval><start>{s}</start><end>x</end></timeInterval>"
             f"<resolution>P1Y</resolution><Point><position>1</position>"
-            f"<quantity>{q}</quantity></Point></Period>" for s, q in periods)
+            f"<quantity>{q}</quantity></Point></Period>"
+            for s, q in periods
+        )
         series.append(
             f"<TimeSeries><registeredResource.mRID>{mrid}</registeredResource.mRID>"
             f"<registeredResource.name>{name}</registeredResource.name>"
-            f"<MktPSRType><psrType>{psr}</psrType></MktPSRType>{period_xml}</TimeSeries>")
-    return (f'<GL_MarketDocument xmlns="{UNITS_NS}"><type>A71</type>'
-            f'{"".join(series)}</GL_MarketDocument>').encode()
+            f"<MktPSRType><psrType>{psr}</psrType></MktPSRType>{period_xml}</TimeSeries>"
+        )
+    return (
+        f'<GL_MarketDocument xmlns="{UNITS_NS}"><type>A71</type>'
+        f"{''.join(series)}</GL_MarketDocument>"
+    ).encode()
 
 
 def unit(capacity=1000.0, psr="B14", mrid="PU1", name="UNIT 1"):
@@ -91,11 +118,14 @@ def run(units, documents, hours=4, **kwargs):
 
 # ------------------------------------------------------------------------ installed units
 
+
 def test_installed_units_take_the_period_starting_on_1_january_paris():
-    xml = units_xml([
-        ("U1", "CATTENOM 3", "B14", [("2017-12-31T23:00Z", 1300), ("2018-12-31T23:00Z", 1310)]),
-        ("U2", "CLOSED", "B05", [("2017-12-31T23:00Z", 600)]),  # no 2019 value: not listed
-    ])
+    xml = units_xml(
+        [
+            ("U1", "CATTENOM 3", "B14", [("2017-12-31T23:00Z", 1300), ("2018-12-31T23:00Z", 1310)]),
+            ("U2", "CLOSED", "B05", [("2017-12-31T23:00Z", 600)]),  # no 2019 value: not listed
+        ]
+    )
     units = ea.parse_installed_units(xml, 2019)
     assert list(units) == ["U1"]
     assert units["U1"].capacity_mw == pytest.approx(1310)
@@ -114,6 +144,7 @@ def test_year_start_is_paris_midnight():
 
 # ---------------------------------------------------------------------------- step curves
 
+
 def test_a03_points_hold_until_the_next_point():
     # The real PROVENCE 4 shape: 0 MW, then a ramp near the end of the period.
     doc = outage_xml(points=((1, 0), (91, 15), (106, 40)), end=T0 + timedelta(hours=2))
@@ -130,7 +161,9 @@ def test_a01_points_hold_one_step_and_hour_resolution_is_read():
     doc = outage_xml(points=((1, 5), (2, 7)), resolution="PT1H", curve="A01")
     blocks = ea.parse_outage_document(doc)[0].blocks
     assert [(b.start - T0, b.end - T0) for b in blocks] == [
-        (timedelta(0), timedelta(hours=1)), (timedelta(hours=1), timedelta(hours=2))]
+        (timedelta(0), timedelta(hours=1)),
+        (timedelta(hours=1), timedelta(hours=2)),
+    ]
 
 
 def test_unknown_curve_type_is_rejected():
@@ -146,6 +179,7 @@ def test_a77_record_has_no_generation_unit():
 
 # ------------------------------------------------------------------------------- cleaning
 
+
 def records(*docs):
     return [r for d in docs for r in ea.parse_outage_document(d)]
 
@@ -160,8 +194,9 @@ def test_latest_revision_wins_and_page_copies_are_merged():
 
 
 def test_event_cancelled_in_its_latest_revision_is_dropped_entirely():
-    kept, audit = ea.latest_revisions(records(outage_xml(revision=1),
-                                              outage_xml(revision=2, status="A09")))
+    kept, audit = ea.latest_revisions(
+        records(outage_xml(revision=1), outage_xml(revision=2, status="A09"))
+    )
     assert kept == []
     assert audit["events_dropped_cancelled_or_withdrawn"] == 1
 
@@ -178,6 +213,7 @@ def test_unknown_status_is_rejected():
 
 # ------------------------------------------------------------- reconstruction, v6 step 3
 
+
 def test_unit_without_events_is_fully_available():
     frame, _ = run(unit(1000), [], hours=1)
     assert len(frame) == 2
@@ -193,8 +229,9 @@ def test_outage_on_whole_minutes_gives_exact_half_hour_means():
 
 def test_overlapping_events_take_the_most_restrictive_and_never_exceed_capacity():
     a = outage_xml(event="A", points=((1, 600),), end=T0 + timedelta(hours=1))
-    b = outage_xml(event="B", points=((1, 300),), start=T0 + timedelta(minutes=30),
-                   end=T0 + timedelta(hours=1))
+    b = outage_xml(
+        event="B", points=((1, 300),), start=T0 + timedelta(minutes=30), end=T0 + timedelta(hours=1)
+    )
     above = outage_xml(event="C", points=((1, 1500),), start=T0 + timedelta(hours=1))
     frame, _ = run(unit(1000), [a, b, above], hours=2)
     assert frame["nucleaire"].tolist() == pytest.approx([600, 300, 1000, 1000])
@@ -212,8 +249,17 @@ DK6 = {"PU": ea.Unit("PU", "DK6", "B04", 796.0)}
 
 
 def dk6_event(gen, nominal, available, event, **kwargs):
-    return outage_xml(event=event, unit="PU", unit_name="DK6", psr="B04", gen=gen,
-                      gen_name=gen, nominal=nominal, points=((1, available),), **kwargs)
+    return outage_xml(
+        event=event,
+        unit="PU",
+        unit_name="DK6",
+        psr="B04",
+        gen=gen,
+        gen_name=gen,
+        nominal=nominal,
+        points=((1, available),),
+        **kwargs,
+    )
 
 
 def test_one_tripped_turbine_does_not_take_the_whole_plant_out():
@@ -226,9 +272,11 @@ def test_one_tripped_turbine_does_not_take_the_whole_plant_out():
 
 
 def test_shortfalls_add_across_machines_but_not_within_one_machine():
-    docs = [dk6_event("TG1", 167, 0, "E1"),        # TG1 short by 167
-            dk6_event("TG1", 167, 100, "E2"),      # same machine, smaller shortfall: ignored
-            dk6_event("TV1", 231, 131, "E3")]      # TV1 short by 100
+    docs = [
+        dk6_event("TG1", 167, 0, "E1"),  # TG1 short by 167
+        dk6_event("TG1", 167, 100, "E2"),  # same machine, smaller shortfall: ignored
+        dk6_event("TV1", 231, 131, "E3"),
+    ]  # TV1 short by 100
     frame, audit = run(DK6, docs, hours=1)
     assert frame["gaz"].tolist() == pytest.approx([796 - 167 - 100] * 2)
     assert audit["units_split_into_generation_units"] == ["DK6"]
@@ -236,9 +284,12 @@ def test_shortfalls_add_across_machines_but_not_within_one_machine():
 
 def test_overlapping_reports_on_two_machines_add_only_while_both_are_active():
     # TG1 short by 167 MW over [00:00, 01:00); TV1 short by 100 MW over [00:30, 01:30).
-    docs = [dk6_event("TG1", 167, 0, "E1", end=T0 + timedelta(hours=1)),
-            dk6_event("TV1", 231, 131, "E2", start=T0 + timedelta(minutes=30),
-                      end=T0 + timedelta(minutes=90))]
+    docs = [
+        dk6_event("TG1", 167, 0, "E1", end=T0 + timedelta(hours=1)),
+        dk6_event(
+            "TV1", 231, 131, "E2", start=T0 + timedelta(minutes=30), end=T0 + timedelta(minutes=90)
+        ),
+    ]
     frame, _ = run(DK6, docs, hours=2)
     assert frame["gaz"].tolist() == pytest.approx([796 - 167, 796 - 267, 796 - 100, 796])
 
@@ -246,22 +297,36 @@ def test_overlapping_reports_on_two_machines_add_only_while_both_are_active():
 def test_overlapping_reports_on_one_machine_never_add_up():
     # Two reports for the same turbine, overlapping in [00:30, 01:00): the larger shortfall
     # (167) applies there, not 167 + 67.
-    docs = [dk6_event("TG1", 167, 0, "E1", end=T0 + timedelta(hours=1)),
-            dk6_event("TG1", 167, 100, "E2", start=T0 + timedelta(minutes=30),
-                      end=T0 + timedelta(minutes=90))]
+    docs = [
+        dk6_event("TG1", 167, 0, "E1", end=T0 + timedelta(hours=1)),
+        dk6_event(
+            "TG1", 167, 100, "E2", start=T0 + timedelta(minutes=30), end=T0 + timedelta(minutes=90)
+        ),
+    ]
     frame, _ = run(DK6, docs, hours=2)
     assert frame["gaz"].tolist() == pytest.approx([629, 629, 796 - 67, 796])
 
 
 def test_production_unit_event_still_caps_a_split_unit():
-    docs = [dk6_event("TG1", 167, 0, "E1"),
-            outage_xml(event="P", doc_type="A77", unit="PU", unit_name="DK6", psr="B04",
-                       gen=None, nominal=796, points=((1, 400),))]
+    docs = [
+        dk6_event("TG1", 167, 0, "E1"),
+        outage_xml(
+            event="P",
+            doc_type="A77",
+            unit="PU",
+            unit_name="DK6",
+            psr="B04",
+            gen=None,
+            nominal=796,
+            points=((1, 400),),
+        ),
+    ]
     frame, _ = run(DK6, docs, hours=1)
     assert frame["gaz"].tolist() == pytest.approx([400, 400])
 
 
 # -------------------------------------------------------------- unit list and technologies
+
 
 def test_events_of_units_not_in_the_list_are_ignored_and_reported():
     doc = outage_xml(unit="GONE", unit_name="FESSENHEIM 1")
@@ -282,8 +347,7 @@ def test_declared_modulation_is_kept_by_default_and_can_be_excluded():
     doc = outage_xml(reason=("A95", text))
     kept_frame, _ = run(unit(1000), [doc], hours=1)
     assert kept_frame["nucleaire"].tolist() == pytest.approx([0, 0])
-    dropped_frame, dropped_audit = run(unit(1000), [doc], hours=1,
-                                       exclude_declared_modulation=True)
+    dropped_frame, dropped_audit = run(unit(1000), [doc], hours=1, exclude_declared_modulation=True)
     assert dropped_frame["nucleaire"].tolist() == pytest.approx([1000, 1000])
     assert len(dropped_audit["declared_modulation_events_excluded"]) == 1
 
@@ -295,9 +359,11 @@ def test_window_must_be_whole_half_hours():
 
 # --------------------------------------------------------------------- units below 100 MW
 
+
 def test_small_unit_top_up_is_factor_times_the_missing_capacity():
-    assert ea.small_unit_top_up(listed_mw=7000, aggregate_mw=12000, factor=0.8) == \
-        pytest.approx(4000)
+    assert ea.small_unit_top_up(listed_mw=7000, aggregate_mw=12000, factor=0.8) == pytest.approx(
+        4000
+    )
 
 
 def test_small_unit_top_up_refuses_a_negative_remainder():
@@ -314,16 +380,23 @@ def test_small_unit_factor_must_be_a_fraction(factor):
 
 # ------------------------------------------------------------------------------ end to end
 
+
 def write_year(root, year=2019):
     """The downloader's layout: installed_per_unit XML, outage ZIPs per dataset and year."""
     (root / "installed_per_unit" / str(year)).mkdir(parents=True)
     (root / "installed_per_unit" / str(year) / f"installed_per_unit_{year}.xml").write_bytes(
-        units_xml([("PU1", "UNIT 1", "B14", [("2018-12-31T23:00Z", 1000)]),
-                   ("PG", "GAS 1", "B04", [("2018-12-31T23:00Z", 400)])]))
+        units_xml(
+            [
+                ("PU1", "UNIT 1", "B14", [("2018-12-31T23:00Z", 1000)]),
+                ("PG", "GAS 1", "B04", [("2018-12-31T23:00Z", 400)]),
+            ]
+        )
+    )
     for dataset, docs in {
         "outages_generation": [outage_xml(), outage_xml()],  # two copies of one event
-        "outages_production": [outage_xml(event="P", doc_type="A77", unit="PG",
-                                          unit_name="GAS 1", psr="B04", gen=None)],
+        "outages_production": [
+            outage_xml(event="P", doc_type="A77", unit="PG", unit_name="GAS 1", psr="B04", gen=None)
+        ],
     }.items():
         folder = root / dataset / str(year)
         folder.mkdir(parents=True)
@@ -337,11 +410,23 @@ def write_year(root, year=2019):
 def test_command_line_writes_a_file_run_py_can_read(tmp_path):
     write_year(tmp_path / "entsoe")
     capacities = tmp_path / "capacities.csv"
-    capacities.write_text("year,technology,capacity_mw,source\n"
-                          "2019,gas,600,test\n2019,coal,0,test\n2019,oil,0,test\n")
-    code = ea.main(["--year", "2019", "--data-root", str(tmp_path / "entsoe"),
-                    "--out", str(tmp_path / "out"), "--small-units-capacities", str(capacities),
-                    "--small-units-factor", "0.5"])
+    capacities.write_text(
+        "year,technology,capacity_mw,source\n2019,gas,600,test\n2019,coal,0,test\n2019,oil,0,test\n"
+    )
+    code = ea.main(
+        [
+            "--year",
+            "2019",
+            "--data-root",
+            str(tmp_path / "entsoe"),
+            "--out",
+            str(tmp_path / "out"),
+            "--small-units-capacities",
+            str(capacities),
+            "--small-units-factor",
+            "0.5",
+        ]
+    )
     assert code == 0
     avail = load_availability(tmp_path / "out" / "availability_2019.csv")
     assert len(avail) == 17520  # every half-hour of the Paris calendar year 2019
@@ -382,14 +467,17 @@ def test_nominal_that_disagrees_with_the_unit_list_is_reported():
 
 # ------------------------------------------------- unresolved discrepancies stay visible
 
+
 def test_unit_list_changes_flag_what_the_list_cannot_date():
-    xml = units_xml([
-        ("N", "LANDIVISIAU", "B04", [("2021-12-31T23:00Z", 446)]),                 # new in 2022
-        ("G", "GONE", "B06", [("2020-12-31T23:00Z", 125)]),                        # absent in 2022
-        ("C", "CHANGED", "B14", [("2020-12-31T23:00Z", 900), ("2021-12-31T23:00Z", 910)]),
-        ("Z", "EMILE HUCHET 6", "B05", [("2020-12-31T23:00Z", 0), ("2021-12-31T23:00Z", 0)]),
-        ("H", "HYDRO", "B12", [("2021-12-31T23:00Z", 50)]),                        # not mapped
-    ])
+    xml = units_xml(
+        [
+            ("N", "LANDIVISIAU", "B04", [("2021-12-31T23:00Z", 446)]),  # new in 2022
+            ("G", "GONE", "B06", [("2020-12-31T23:00Z", 125)]),  # absent in 2022
+            ("C", "CHANGED", "B14", [("2020-12-31T23:00Z", 900), ("2021-12-31T23:00Z", 910)]),
+            ("Z", "EMILE HUCHET 6", "B05", [("2020-12-31T23:00Z", 0), ("2021-12-31T23:00Z", 0)]),
+            ("H", "HYDRO", "B12", [("2021-12-31T23:00Z", 50)]),  # not mapped
+        ]
+    )
     changes = ea.unit_list_changes(xml, 2022)
     assert changes["new_in_year"] == [["LANDIVISIAU", "B04", 446.0]]
     assert changes["absent_in_year"] == [["GONE", "B06", 125.0]]
@@ -398,8 +486,10 @@ def test_unit_list_changes_flag_what_the_list_cannot_date():
 
 
 def test_capacity_coverage_reports_a_negative_remainder_without_correcting_it():
-    units = {"A": ea.Unit("A", "CORDEMAIS 4", "B05", 2350.0),
-             "B": ea.Unit("B", "GAS", "B04", 7000.0)}
+    units = {
+        "A": ea.Unit("A", "CORDEMAIS 4", "B05", 2350.0),
+        "B": ea.Unit("B", "GAS", "B04", 7000.0),
+    }
     coverage = ea.capacity_coverage(units, {"B05": 1816.0, "B04": 13000.0})
     assert coverage["charbon"]["unlisted_mw"] == pytest.approx(-534)
     assert coverage["charbon"]["status"].startswith("UNRESOLVED")
@@ -421,11 +511,14 @@ def write_manifest(folder, requests):
 def test_download_coverage_confirms_only_months_whose_paging_ended(tmp_path):
     folder = tmp_path / "outages_generation" / "2019"
     jan, feb = "201812312300", "201901312300"
-    write_manifest(folder, [
-        {"periodStart": jan, "outcome": "saved", "file": "x_201901_offset0000.zip"},
-        {"periodStart": jan, "outcome": "no data"},
-        {"periodStart": feb, "outcome": "saved", "file": "x_201902_offset0000.zip"},
-    ])
+    write_manifest(
+        folder,
+        [
+            {"periodStart": jan, "outcome": "saved", "file": "x_201901_offset0000.zip"},
+            {"periodStart": jan, "outcome": "no data"},
+            {"periodStart": feb, "outcome": "saved", "file": "x_201902_offset0000.zip"},
+        ],
+    )
     (folder / "x_201901_offset0000.zip").write_bytes(b"")
     coverage = ea.download_coverage(folder, 2019)
     assert coverage["pages"]["201901"] == 1
@@ -442,28 +535,38 @@ def test_download_coverage_without_manifest_confirms_nothing(tmp_path):
 
 def test_events_are_counted_in_each_paris_month_they_touch():
     units = unit(1000)
-    doc = outage_xml(start=datetime(2019, 1, 31, 20, 0, tzinfo=UTC),
-                     end=datetime(2019, 2, 1, 2, 0, tzinfo=UTC))
+    doc = outage_xml(
+        start=datetime(2019, 1, 31, 20, 0, tzinfo=UTC), end=datetime(2019, 2, 1, 2, 0, tzinfo=UTC)
+    )
     record = ea.parse_outage_document(doc)
-    counts = ea.events_by_month(record, units, datetime(2019, 1, 15, tzinfo=UTC),
-                                datetime(2019, 3, 1, tzinfo=UTC))
+    counts = ea.events_by_month(
+        record, units, datetime(2019, 1, 15, tzinfo=UTC), datetime(2019, 3, 1, tzinfo=UTC)
+    )
     assert counts["nucleaire"] == {1: 1, 2: 1}
 
 
 # ------------------------------------------- nuclear validation stays apart from adequacy
 
+
 def test_without_a_top_up_run_py_cannot_read_the_output(tmp_path):
     write_year(tmp_path / "entsoe")
-    code = ea.main(["--year", "2019", "--data-root", str(tmp_path / "entsoe"),
-                    "--out", str(tmp_path / "out")])
+    code = ea.main(
+        ["--year", "2019", "--data-root", str(tmp_path / "entsoe"), "--out", str(tmp_path / "out")]
+    )
     assert code == 0
     assert not (tmp_path / "out" / "availability_2019.csv").exists()
     listed = tmp_path / "out" / "listed_units_availability_2019.csv"
     with pytest.raises(ValueError, match="missing technologies"):
         load_availability(listed)
     table = pd.read_csv(listed)
-    assert list(table.columns) == ["ts_utc", "interval_end_utc", "nucleaire", "gaz_listed_units",
-                                   "charbon_listed_units", "fioul_listed_units"]
+    assert list(table.columns) == [
+        "ts_utc",
+        "interval_end_utc",
+        "nucleaire",
+        "gaz_listed_units",
+        "charbon_listed_units",
+        "fioul_listed_units",
+    ]
     assert table["ts_utc"].iloc[0] == "2018-12-31T23:00:00Z"
     assert table["interval_end_utc"].iloc[0] == "2018-12-31T23:30:00Z"
     audit = json.loads((tmp_path / "out" / "availability_2019_audit.json").read_text())
@@ -477,31 +580,42 @@ def test_audit_carries_both_r2_definitions_and_their_coefficients(tmp_path):
     folder = root / "outages_generation" / "2019"
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:  # one more event, declared as modulation
-        archive.writestr("m.xml", outage_xml(event="M", start=T0 + timedelta(days=1),
-                                             end=T0 + timedelta(days=2),
-                                             reason=("A95", "for modulation supply")))
+        archive.writestr(
+            "m.xml",
+            outage_xml(
+                event="M",
+                start=T0 + timedelta(days=1),
+                end=T0 + timedelta(days=2),
+                reason=("A95", "for modulation supply"),
+            ),
+        )
     (folder / "outages_generation_201901_offset0100.zip").write_bytes(buffer.getvalue())
     _, audit = ea.build_year(2019, root)
     hours_in_year = 8760
     assert audit["definition"].startswith("reported operational availability")
     assert audit["reported_availability_coefficient"]["nucleaire"] == pytest.approx(
-        1 - (2 + 24) / hours_in_year)  # 2 h ordinary outage + 24 h declared modulation
+        1 - (2 + 24) / hours_in_year
+    )  # 2 h ordinary outage + 24 h declared modulation
     other = audit["other_r2_variant"]
     assert other["definition"].startswith("reported availability excluding declared modulation")
     assert other["reported_availability_coefficient"]["nucleaire"] == pytest.approx(
-        1 - 2 / hours_in_year)
+        1 - 2 / hours_in_year
+    )
     assert "Kd" in audit["kd_comparison_note"]
 
 
 # ------------------------------------------- incomplete records (2019 data: SPEM pointe)
 
+
 def incomplete_xml(**kwargs):
     """A record shaped like the 2019 SPEM pointe ones: no type, no unit name, no nominalP."""
     doc = outage_xml(psr=None, **kwargs)
-    for tag in (b"production_RegisteredResource.name",
-                b"production_RegisteredResource.pSRType.powerSystemResources.nominalP"):
+    for tag in (
+        b"production_RegisteredResource.name",
+        b"production_RegisteredResource.pSRType.powerSystemResources.nominalP",
+    ):
         start, end = doc.index(b"<" + tag + b">"), doc.index(b"</" + tag + b">")
-        doc = doc[:start] + doc[end + len(tag) + 3:]
+        doc = doc[:start] + doc[end + len(tag) + 3 :]
     return doc
 
 
@@ -512,8 +626,7 @@ def test_incomplete_record_of_an_unlisted_unit_is_ignored_and_counted():
     frame, audit = run(unit(1000), [doc], hours=1)
     assert frame["nucleaire"].tolist() == pytest.approx([1000, 1000])
     assert audit["events_for_units_not_in_list"] == {"17W100P100P0335E (type not given)": 1}
-    assert audit["incomplete_records"]["unlisted_units"] == {
-        "name": 1, "nominalP": 1, "psrType": 1}
+    assert audit["incomplete_records"]["unlisted_units"] == {"name": 1, "nominalP": 1, "psrType": 1}
 
 
 def test_record_without_production_type_takes_the_unit_lists_technology():

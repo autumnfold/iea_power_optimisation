@@ -14,8 +14,12 @@ DT = 0.5
 def constant_years(make_year, demand_2019, demand_2022, lakes_2019=0.0, lakes_2022=0.0):
     """Two one-day years whose baseline net demand equals the given consumption."""
     return {
-        2019: demand_side(make_year(2019, 1, {"consommation": demand_2019, "hydraulique_lacs": lakes_2019})),
-        2022: demand_side(make_year(2022, 1, {"consommation": demand_2022, "hydraulique_lacs": lakes_2022})),
+        2019: demand_side(
+            make_year(2019, 1, {"consommation": demand_2019, "hydraulique_lacs": lakes_2019})
+        ),
+        2022: demand_side(
+            make_year(2022, 1, {"consommation": demand_2022, "hydraulique_lacs": lakes_2022})
+        ),
     }
 
 
@@ -29,10 +33,12 @@ def test_each_scenario_takes_demand_and_availability_from_its_own_years(make_yea
     caps = {2019: 0.0, 2022: 0.0}
     r = run_four_scenarios(demand, availability, caps, caps, "baseline")
     energy = DT * N_HALF_HOURS
-    assert r["A1"].unmet_mwh == pytest.approx(10.0 * energy)   # 100 - 90
-    assert r["A2"].unmet_mwh == pytest.approx(110.0 * energy)  # 2022 demand 200 - 2019 availability 90
-    assert r["A3"].unmet_mwh == pytest.approx(0.0)             # 2019 demand 100 < 2022 availability 150
-    assert r["A4"].unmet_mwh == pytest.approx(50.0 * energy)   # 200 - 150
+    assert r["A1"].unmet_mwh == pytest.approx(10.0 * energy)  # 100 - 90
+    assert r["A2"].unmet_mwh == pytest.approx(
+        110.0 * energy
+    )  # 2022 demand 200 - 2019 availability 90
+    assert r["A3"].unmet_mwh == pytest.approx(0.0)  # 2019 demand 100 < 2022 availability 150
+    assert r["A4"].unmet_mwh == pytest.approx(50.0 * energy)  # 200 - 150
     assert r["A2"].peak_mw == pytest.approx(110.0)
 
 
@@ -55,8 +61,11 @@ def test_lake_water_cannot_move_between_months(make_year):
     # January 31 has lake output but no deficit; February 1 has a deficit and no water.
     lakes = np.r_[np.full(48, 50.0), np.zeros(48)]
     consumption = np.r_[np.full(48, 50.0), np.full(48, 100.0)]
-    ds = demand_side(make_year(2019, 2, {"consommation": consumption, "hydraulique_lacs": lakes},
-                               start="2019-01-31"))
+    ds = demand_side(
+        make_year(
+            2019, 2, {"consommation": consumption, "hydraulique_lacs": lakes}, start="2019-01-31"
+        )
+    )
     r = evaluate(ds, pd.Series(80.0, index=ds.index), 1e6, 1e6, "baseline")
     # In January N = C - 0 = 50 (lakes are not subtracted from net demand), below 80.
     assert r.unmet_mwh_by_month[1] == pytest.approx(0.0)
@@ -75,7 +84,9 @@ def test_flexible_equals_baseline_without_pumped_storage(make_balanced_year):
     assert flex.peak_mw == pytest.approx(base.peak_mw, rel=1e-7, abs=1e-3)
 
 
-def test_flexible_is_never_worse_than_baseline_when_ps_capacity_covers_observed_output(make_balanced_year):
+def test_flexible_is_never_worse_than_baseline_when_ps_capacity_covers_observed_output(
+    make_balanced_year,
+):
     # The flexible problem can reproduce the observed pumped-storage profile (it fits the
     # budget and, here, the power limit), so its optimum cannot be worse than the baseline.
     for seed in range(31, 36):
@@ -90,12 +101,16 @@ def test_flexible_is_never_worse_than_baseline_when_ps_capacity_covers_observed_
 
 
 def test_monthly_attribution_adds_up_to_the_annual_attribution(make_balanced_year):
-    years = {2019: demand_side(make_balanced_year(2019, 2, seed=40)),
-             2022: demand_side(make_balanced_year(2022, 2, seed=41))}
+    years = {
+        2019: demand_side(make_balanced_year(2019, 2, seed=40)),
+        2022: demand_side(make_balanced_year(2022, 2, seed=41)),
+    }
     for ds in years.values():  # put the two days in different months
         ds["month"] = [1] * 48 + [2] * 48
-    availability = {2019: pd.Series({1: 52_000.0, 2: 50_000.0}),
-                    2022: pd.Series({1: 47_000.0, 2: 49_000.0})}
+    availability = {
+        2019: pd.Series({1: 52_000.0, 2: 50_000.0}),
+        2022: pd.Series({1: 47_000.0, 2: 49_000.0}),
+    }
     caps = {2019: 4_000.0, 2022: 4_000.0}
     shares = attribute(run_four_scenarios(years, availability, caps, caps, "baseline"))
     annual = shares["unmet_mwh"]

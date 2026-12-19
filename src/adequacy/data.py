@@ -51,7 +51,8 @@ PASS_NOTES = {
         "2026-11-27 for lack of evidence (D29). RTE's hourly load on ENTSO-E has no value "
         "for 00:00-01:00 UTC that night, consistent with the published timestamp, but this "
         "does not prove which pass was measured. The timestamp is kept; the pass is not "
-        "established."),
+        "established."
+    ),
 }
 
 
@@ -120,8 +121,11 @@ def load_year(path: Path, year: int, apply_dst_policy: bool = True) -> tuple[pd.
     rows_in_file = len(raw)
 
     # The Paris wall-clock label of each row, without any offset yet.
-    label = pd.to_datetime(raw["date"].str.strip() + " " + raw["heure"].str.strip(),
-                           format="%Y-%m-%d %H:%M", errors="coerce")
+    label = pd.to_datetime(
+        raw["date"].str.strip() + " " + raw["heure"].str.strip(),
+        format="%Y-%m-%d %H:%M",
+        errors="coerce",
+    )
     if label.isna().any():
         raise ValueError(f"{path}: {int(label.isna().sum())} rows with an unreadable date or heure")
     in_year = label.dt.year == year
@@ -146,12 +150,16 @@ def load_year(path: Path, year: int, apply_dst_policy: bool = True) -> tuple[pd.
     if empty.any(axis=None):
         # A half-hour with a missing measurement stops the load: it is never dropped silently.
         # np.nonzero gives the (row position, column position) of every empty cell.
-        cells = [f"{df['date'].iloc[i]} {df['heure'].iloc[i]} {REQUIRED[j]}"
-                 for i, j in zip(*np.nonzero(empty.to_numpy()), strict=True)][:10]
+        cells = [
+            f"{df['date'].iloc[i]} {df['heure'].iloc[i]} {REQUIRED[j]}"
+            for i, j in zip(*np.nonzero(empty.to_numpy()), strict=True)
+        ][:10]
         raise ValueError(f"{path}: missing measurements (first 10): {cells}")
     n_positive = int((df["pompage"] > 0).sum())
     if n_positive:
-        raise ValueError(f"{path}: pompage > 0 in {n_positive} half-hours; the model assumes pompage <= 0")
+        raise ValueError(
+            f"{path}: pompage > 0 in {n_positive} half-hours; the model assumes pompage <= 0"
+        )
 
     df["ts_utc"] = pd.to_datetime(df["date_heure"], utc=True, errors="coerce")
     if df["ts_utc"].isna().any():
@@ -161,10 +169,16 @@ def load_year(path: Path, year: int, apply_dst_policy: bool = True) -> tuple[pd.
     # place: "nonexistent" catches the skipped spring hour (repeated labels are forced to
     # one pass first), "ambiguous" catches the repeated autumn hour.
     n = len(df)
-    nonexistent = label.dt.tz_localize(
-        TIMEZONE, ambiguous=np.ones(n, dtype=bool), nonexistent="NaT").isna().to_numpy()
-    repeated = label.dt.tz_localize(
-        TIMEZONE, ambiguous="NaT", nonexistent="shift_forward").isna().to_numpy()
+    nonexistent = (
+        label.dt.tz_localize(TIMEZONE, ambiguous=np.ones(n, dtype=bool), nonexistent="NaT")
+        .isna()
+        .to_numpy()
+    )
+    repeated = (
+        label.dt.tz_localize(TIMEZONE, ambiguous="NaT", nonexistent="shift_forward")
+        .isna()
+        .to_numpy()
+    )
     regular = ~nonexistent & ~repeated
 
     # A regular label has exactly one instant: its timestamp must be that instant.
@@ -189,7 +203,9 @@ def load_year(path: Path, year: int, apply_dst_policy: bool = True) -> tuple[pd.
         raise ValueError(f"{path}: duplicate UTC timestamps: {_first_rows(measured[duplicated])}")
     off_grid = ~measured["ts_utc"].isin(grid)
     if off_grid.any():
-        raise ValueError(f"{path}: timestamps off the half-hour grid: {_first_rows(measured[off_grid])}")
+        raise ValueError(
+            f"{path}: timestamps off the half-hour grid: {_first_rows(measured[off_grid])}"
+        )
 
     # Only the documented autumn gap is tolerated: inside the repeated hour, exactly one
     # missing instant for each repeated label that appears once.
@@ -199,25 +215,36 @@ def load_year(path: Path, year: int, apply_dst_policy: bool = True) -> tuple[pd.
     inside_hour = missing.isin(repeated_hour_instants(grid))
     if (~inside_hour).any() or inside_hour.sum() != once.sum():
         shown = [t.tz_convert(TIMEZONE).isoformat() for t in missing[:10]]
-        raise ValueError(f"{path}: {len(missing)} missing half-hours not explained by the "
-                         f"autumn clock change (first 10, Paris time): {shown}")
+        raise ValueError(
+            f"{path}: {len(missing)} missing half-hours not explained by the "
+            f"autumn clock change (first 10, Paris time): {shown}"
+        )
 
     removed = df[nonexistent]
     audit = {
-        "dst_policy": "applied" if apply_dst_policy else "not applied: as published, comparison only",
+        "dst_policy": "applied"
+        if apply_dst_policy
+        else "not applied: as published, comparison only",
         "rows_in_file": rows_in_file,
         "rows_outside_year": int((~in_year).sum()),
         "quarter_hour_rows_without_values": int(quarter.sum()),
         "half_hour_rows": n,
         "expected_half_hours": len(grid),
         "nonexistent_label_rows": [
-            _nonexistent_entry(row, measured, "removed" if apply_dst_policy else "kept (as published)")
-            for _, row in removed.iterrows()],
+            _nonexistent_entry(
+                row, measured, "removed" if apply_dst_policy else "kept (as published)"
+            )
+            for _, row in removed.iterrows()
+        ],
         "retained_pass_uncertain": [_uncertain_entry(row) for _, row in measured[once].iterrows()],
         "missing_half_hours": [
-            {"ts_utc": t.isoformat(), "paris_time": t.tz_convert(TIMEZONE).isoformat(),
-             "reason": "repeated autumn hour given once in the file; not imputed"}
-            for t in missing],
+            {
+                "ts_utc": t.isoformat(),
+                "paris_time": t.tz_convert(TIMEZONE).isoformat(),
+                "reason": "repeated autumn hour given once in the file; not imputed",
+            }
+            for t in missing
+        ],
     }
 
     out = (measured if apply_dst_policy else df).copy()
@@ -236,8 +263,11 @@ def _nonexistent_entry(row: pd.Series, measured: pd.DataFrame, action: str) -> d
     same_day = measured[measured["date"] == row["date"]]
     identical = same_day.loc[(same_day[REQUIRED] == row[REQUIRED]).all(axis=1), "heure"]
     return {
-        "date": row["date"], "heure": row["heure"], "date_heure": row["date_heure"],
-        "ts_utc": row["ts_utc"].isoformat(), "action": action,
+        "date": row["date"],
+        "heure": row["heure"],
+        "date_heure": row["date_heure"],
+        "ts_utc": row["ts_utc"].isoformat(),
+        "action": action,
         "shares_instant_with": measured.loc[measured["ts_utc"] == row["ts_utc"], "heure"].tolist(),
         "identical_to": identical.tolist(),  # genuine rows of that day with the same values
         "consommation_mw": row["consommation"],
@@ -252,7 +282,9 @@ def _uncertain_entry(row: pd.Series) -> dict:
     offset_h = row["ts_utc"].tz_convert(TIMEZONE).utcoffset().total_seconds() / 3600
     stamped = "second (winter-time) pass" if offset_h == 1 else "first (summer-time) pass"
     return {
-        "date": row["date"], "heure": row["heure"], "date_heure": row["date_heure"],
+        "date": row["date"],
+        "heure": row["heure"],
+        "date_heure": row["date_heure"],
         "ts_utc": row["ts_utc"].isoformat(),
         "odre_timestamp": stamped,
         "note": "values and timestamp kept unchanged; which pass was measured is not documented",
@@ -264,13 +296,25 @@ def audit_rows(audit: dict, year: int) -> list[dict]:
     """One flat row per removed, flagged or missing observation, for ``data_audit.csv``."""
     rows = []
     for e in audit["nonexistent_label_rows"]:
-        status = "removed_nonexistent_label" if e["action"] == "removed" else "kept_nonexistent_label"
-        rows.append({"year": year, "status": status, **e,
-                     "shares_instant_with": " ".join(e["shares_instant_with"]),
-                     "identical_to": " ".join(e["identical_to"])})
-    rows += [{"year": year, "status": "retained_dst_pass_uncertain", **e}
-             for e in audit["retained_pass_uncertain"]]
-    rows += [{"year": year, "status": "missing_half_hour", **e} for e in audit["missing_half_hours"]]
+        status = (
+            "removed_nonexistent_label" if e["action"] == "removed" else "kept_nonexistent_label"
+        )
+        rows.append(
+            {
+                "year": year,
+                "status": status,
+                **e,
+                "shares_instant_with": " ".join(e["shares_instant_with"]),
+                "identical_to": " ".join(e["identical_to"]),
+            }
+        )
+    rows += [
+        {"year": year, "status": "retained_dst_pass_uncertain", **e}
+        for e in audit["retained_pass_uncertain"]
+    ]
+    rows += [
+        {"year": year, "status": "missing_half_hour", **e} for e in audit["missing_half_hours"]
+    ]
     return rows
 
 

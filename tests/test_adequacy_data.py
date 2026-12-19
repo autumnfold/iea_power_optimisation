@@ -18,6 +18,7 @@ def test_normalise_name_strips_accents_and_punctuation():
 @pytest.fixture
 def year_file(tmp_path, odre_frame, write_csv):
     """A full synthetic 2019 file in the ODRE layout, and its frame for editing."""
+
     def make(edit=None):
         frame = odre_frame(2019, seed=1, spring_fill="mixed_2019")
         if edit is not None:
@@ -25,6 +26,7 @@ def year_file(tmp_path, odre_frame, write_csv):
         path = tmp_path / "eco2mix_2019.csv"
         write_csv(path, frame)
         return path, frame
+
     return make
 
 
@@ -68,6 +70,7 @@ def test_positive_pumping_is_rejected(year_file):
     def edit(frame):
         frame.loc[100, "pompage"] = 5.0
         return frame
+
     path, _ = year_file(edit)
     with pytest.raises(ValueError, match="pompage > 0"):
         load_year(path, 2019)
@@ -92,6 +95,6 @@ def test_completeness_counts_rows_and_flags(year_file):
     df, _ = load_year(path, 2019)
     report = completeness(df)
     assert report["rows"] == 17_518
-    assert report["rows_per_month"][3] == 1486   # 31 days * 48 - 2: the real count
+    assert report["rows_per_month"][3] == 1486  # 31 days * 48 - 2: the real count
     assert report["rows_per_month"][10] == 1488  # the real count is 1490; 2 are missing
     assert report["dst_pass_uncertain_rows"] == 2
