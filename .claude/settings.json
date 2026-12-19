@@ -12,7 +12,21 @@
       "Bash(git tag *)",
       "Bash(git branch -D *)",
       "Bash(git branch -d *)",
-      "Read(./.env)"
+      "Read(./.env)",
+      "Edit(/data/**)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ruff_after_edit.py"
+          }
+        ]
+      }
     ]
   }
 }
